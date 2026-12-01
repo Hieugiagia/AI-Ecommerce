@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -15,15 +15,28 @@ import {
   Copy,
   Check,
   ChevronRight,
-  Zap,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { STORE_CONFIG } from '../config/storeConfig';
+import { paymentService } from '../services/paymentService';
 
 export default function Footer() {
   const [emailInput, setEmailInput] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [copiedVoucher, setCopiedVoucher] = useState(false);
+  const [momoEnabled, setMomoEnabled] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    paymentService.methods()
+      .then((data) => {
+        if (active) setMomoEnabled(data.momoEnabled);
+      })
+      .catch(() => {
+        if (active) setMomoEnabled(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const handleSubscribe = (e) => {
     e.preventDefault();
@@ -319,17 +332,23 @@ export default function Footer() {
               Thanh Toán An Toàn
             </h4>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Thanh toán COD đang được hỗ trợ. MoMo đang được tích hợp ở môi trường thử nghiệm; phương thức khả dụng được hiển thị khi đặt hàng.
+              {momoEnabled
+                ? 'Hỗ trợ thanh toán COD và Ví MoMo (Sandbox). Phương thức khả dụng được hiển thị khi đặt hàng.'
+                : 'Thanh toán COD đang được hỗ trợ. MoMo Sandbox đang chờ kích hoạt; các cổng thanh toán khác chưa tích hợp.'}
             </p>
 
             <div className="grid grid-cols-3 gap-2">
+              <div className="p-2.5 bg-emerald-50/60 border border-emerald-200/80 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
+                <span className="text-emerald-700 block text-xs font-black">COD</span>
+                <span>Đang hỗ trợ</span>
+              </div>
+              <div className={`p-2.5 border rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors ${momoEnabled ? 'bg-orange-50/70 border-orange-200/80' : 'bg-slate-50 border-slate-200/80 hover:bg-indigo-50/50 hover:border-indigo-200'}`}>
+                <span className="text-pink-600 block text-xs font-black">MoMo</span>
+                <span>{momoEnabled === null ? 'Đang kiểm tra' : momoEnabled ? 'Sandbox · Sẵn sàng' : 'Chờ kích hoạt'}</span>
+              </div>
               <div className="p-2.5 bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 hover:border-indigo-200 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
                 <span className="text-blue-600 block text-xs font-black">VietQR</span>
                 <span>Chưa tích hợp</span>
-              </div>
-              <div className="p-2.5 bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 hover:border-indigo-200 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
-                <span className="text-pink-600 block text-xs font-black">MoMo</span>
-                <span>Thử nghiệm</span>
               </div>
               <div className="p-2.5 bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 hover:border-indigo-200 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
                 <span className="text-blue-700 block text-xs font-black">ZaloPay</span>
@@ -337,10 +356,6 @@ export default function Footer() {
               </div>
               <div className="p-2.5 bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 hover:border-indigo-200 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
                 <span className="text-amber-600 block text-xs font-black">VNPAY</span>
-                <span>Chưa tích hợp</span>
-              </div>
-              <div className="p-2.5 bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 hover:border-indigo-200 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
-                <span className="text-slate-900 block text-xs font-black">Apple Pay</span>
                 <span>Chưa tích hợp</span>
               </div>
               <div className="p-2.5 bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 hover:border-indigo-200 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
