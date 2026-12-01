@@ -11,6 +11,7 @@ import com.ecommerce.backend.modules.product.entity.ProductStatus;
 import com.ecommerce.backend.modules.product.repository.ProductRepository;
 import com.ecommerce.backend.modules.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
+
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import java.net.http.HttpClient;
+import java.time.Duration;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -38,6 +43,7 @@ import java.util.StringJoiner;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MomoPaymentService {
@@ -98,12 +104,21 @@ public class MomoPaymentService {
     }
 
     private static RestClient createClient() {
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(5000);
-        factory.setReadTimeout(35000);
+        HttpClient httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(Duration.ofSeconds(5))
+                .build();
+
+        var factory = new JdkClientHttpRequestFactory(httpClient);
+        factory.setReadTimeout(Duration.ofSeconds(35));
 
         return RestClient.builder()
                 .requestFactory(factory)
+                .defaultHeader(
+                        "User-Agent",
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                )
+                .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
                 .build();
     }
 
@@ -140,6 +155,10 @@ public class MomoPaymentService {
 
     public String ipnUrl() {
         return ipnUrl;
+    }
+
+    public long maxAmount() {
+        return maxAmount;
     }
 
     public void validateCheckout(BigDecimal amount) {
@@ -195,6 +214,8 @@ public class MomoPaymentService {
             // Ghi nhận trước khi gọi MoMo.
             // Nếu mất kết nối, không cho hủy như đơn chưa gửi đi.
             if (payment.getMomoStartedAt() == null) {
+                payment.setMomoRedirectUrl(redirectUrl);
+                payment.setMomoIpnUrl(ipnUrl);
                 payment.setMomoStartedAt(LocalDateTime.now());
                 payments.saveAndFlush(payment);
             }
@@ -238,9 +259,13 @@ public class MomoPaymentService {
         Map<String, Object> result =
                 call("/v2/gateway/api/create", body);
 
-        validateIdentity(result, attempt, attempt.requestId());
-
         if (number(result, "resultCode") != 0) {
+            log.warn(
+                    "MoMo create payment failed for order {}: resultCode={}, message={}",
+                    attempt.orderCode(),
+                    result.get("resultCode"),
+                    result.get("message")
+            );
             // Không kết luận đã thanh toán hoặc tự hoàn kho
             // chỉ từ việc tạo liên kết thất bại.
             throw error(
@@ -249,6 +274,8 @@ public class MomoPaymentService {
                             + "Hãy kiểm tra kết quả của cùng đơn hàng."
             );
         }
+
+        validateIdentity(result, attempt, attempt.requestId());
 
         String payUrl = field(result, "payUrl");
 
@@ -658,10 +685,7 @@ public class MomoPaymentService {
         }
     }
 
-    private Map<String, Object> call(
-            String path,
-            Map<String, Object> body
-    ) {
+    private Map<String, Object> call(String path, Map<String, Object> body) {
         try {
             String json = client.post()
                     .uri(BASE_URL + path)
@@ -672,6 +696,7 @@ public class MomoPaymentService {
 
             return JsonParserFactory.getJsonParser().parseMap(json);
         } catch (RuntimeException exception) {
+            log.warn("MoMo API call failed on {}: {}", path, exception.getMessage(), exception);
             throw error(
                     HttpStatus.BAD_GATEWAY,
                     "Chưa nhận được phản hồi hợp lệ từ MoMo. "

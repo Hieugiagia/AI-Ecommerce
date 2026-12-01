@@ -1,16 +1,65 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePaymentMethods, normalizePayment, momoPayUrl } from '../src/services/paymentModel.js';
+import { readFile } from 'node:fs/promises';
+import { normalizePaymentMethods, normalizePayment, momoPayUrl, momoAmountAllowed } from '../src/services/paymentModel.js';
 import { checkoutPayload, readCheckoutAttempt, saveCheckoutAttempt, normalizeCheckout } from '../src/services/checkoutModel.js';
 import { normalizeAdminOrder, adminStatusPayload } from '../src/services/orderModel.js';
 
 const code = 'ORD-ABC123';
 const payment = { orderCode: code, paymentMethod: 'MOMO', amount: '1000000', status: 'PENDING', environment: 'sandbox' };
+
+let serviceCount = 0;
+async function loadPaymentService(api) {
+  globalThis.__paymentTestApi = api;
+  const modelUrl = new URL('../src/services/paymentModel.js', import.meta.url).href;
+  const source = (await readFile(new URL('../src/services/paymentService.js', import.meta.url), 'utf8'))
+    .replace("import { apiRequest } from './api';", 'const apiRequest = globalThis.__paymentTestApi;')
+    .replace("from './paymentModel'", 'from ' + JSON.stringify(modelUrl));
+  return (await import('data:text/javascript;base64,' + Buffer.from(source + '\n// ' + (++serviceCount)).toString('base64'))).paymentService;
+}
+
 test('MoMo requires explicit sandbox capability; unavailable gateways stay disabled', () => {
   for (const methods of [[], [{ code: 'MOMO', enabled: false, environment: 'sandbox' }], [{ code: 'MOMO', enabled: true, environment: 'production' }]])
     assert.equal(normalizePaymentMethods({ methods }).momoEnabled, false);
-  assert.equal(normalizePaymentMethods({ methods: [{ code: 'MOMO', enabled: true, environment: 'sandbox' }] }).momoEnabled, true);
+  const ready = normalizePaymentMethods({
+    methods: [{ code: 'COD', enabled: true }, { code: 'MOMO', enabled: true, environment: 'sandbox', maxAmount: 25000000 }],
+  });
+  assert.equal(ready.momoEnabled, true);
+  assert.equal(ready.codEnabled, true);
+  assert.equal(ready.maxAmount, 25000000);
   assert.throws(() => normalizePaymentMethods({}));
+});
+
+test('MoMo sandbox amount guard enforces integer VND limits', () => {
+  assert.equal(momoAmountAllowed(1000), true);
+  assert.equal(momoAmountAllowed(50000000), true);
+  assert.equal(momoAmountAllowed(999), false);
+  assert.equal(momoAmountAllowed(50000001), false);
+  assert.equal(momoAmountAllowed(10000.5), false);
+  assert.equal(momoAmountAllowed(20000000, 10000000), false);
+});
+
+test('paymentService calls exact endpoints and validates start payUrl', async () => {
+  const calls = [];
+  const svc = await loadPaymentService(async (path, options = {}) => {
+    calls.push({ path, method: options.method || 'GET' });
+    if (path === '/payments/methods') return { methods: [{ code: 'MOMO', enabled: true, environment: 'sandbox' }] };
+    if (path.endsWith('/cancel')) return { ...payment, status: 'CANCELLED' };
+    if (options.method === 'POST' && !path.endsWith('/refresh')) return { ...payment, payUrl: 'https://test-payment.momo.vn/v2/gateway/pay?t=1' };
+    return { ...payment, status: 'SUCCESS' };
+  });
+  assert.equal((await svc.methods()).momoEnabled, true);
+  assert.equal((await svc.status(code)).status, 'SUCCESS');
+  assert.equal((await svc.start(code)).payUrl, 'https://test-payment.momo.vn/v2/gateway/pay?t=1');
+  assert.equal((await svc.refresh(code)).status, 'SUCCESS');
+  assert.equal((await svc.cancel(code)).status, 'CANCELLED');
+  assert.deepEqual(calls, [
+    { path: '/payments/methods', method: 'GET' },
+    { path: '/payments/momo/ORD-ABC123', method: 'GET' },
+    { path: '/payments/momo/ORD-ABC123', method: 'POST' },
+    { path: '/payments/momo/ORD-ABC123/refresh', method: 'POST' },
+    { path: '/payments/momo/ORD-ABC123/cancel', method: 'POST' },
+  ]);
 });
 test('checkout retry retains the chosen method and original checkout key', () => {
   const values = new Map();

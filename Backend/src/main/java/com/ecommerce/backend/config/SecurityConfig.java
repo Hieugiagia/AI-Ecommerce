@@ -80,7 +80,8 @@ public class SecurityConfig {
                                 "/products",
                                 "/products/**",
                                 "/categories",
-                                "/categories/**"
+                                "/categories/**",
+                                "/payments/methods"
                         )
                         .permitAll()
 

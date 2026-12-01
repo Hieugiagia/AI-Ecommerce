@@ -26,7 +26,7 @@ public enum ErrorCode {
     PRODUCT_NOT_AVAILABLE(3002, "Sản phẩm hiện không được mở bán", HttpStatus.BAD_REQUEST),
     CART_STOCK_EXCEEDED(3003, "Số lượng yêu cầu vượt quá tồn kho", HttpStatus.CONFLICT),
     CART_EMPTY(4001, "Giỏ hàng đang trống", HttpStatus.BAD_REQUEST),
-    CHECKOUT_PAYMENT_NOT_SUPPORTED(4002, "Hiện chỉ hỗ trợ thanh toán COD", HttpStatus.BAD_REQUEST),
+    CHECKOUT_PAYMENT_NOT_SUPPORTED(4002, "Phương thức thanh toán chưa được hỗ trợ", HttpStatus.BAD_REQUEST),
     CHECKOUT_TOTAL_CHANGED(4003, "Tổng tiền đã thay đổi. Vui lòng tải lại giỏ hàng và xác nhận lại", HttpStatus.CONFLICT),
     CHECKOUT_AMOUNT_INVALID(4004, "Tổng tiền đơn hàng vượt giới hạn cho phép", HttpStatus.BAD_REQUEST),
     RESET_TOKEN_INVALID(5001, "Liên kết khôi phục không hợp lệ, đã hết hạn hoặc đã được sử dụng", HttpStatus.BAD_REQUEST),
@@ -38,7 +38,7 @@ public enum ErrorCode {
     ORDER_RESTOCK_INVALID(6005, "Không thể hoàn tồn kho. Vui lòng liên hệ quản trị viên", HttpStatus.CONFLICT),
     ADMIN_ORDER_TRANSITION_INVALID(7001, "Không được chuyển đơn sang trạng thái này", HttpStatus.CONFLICT),
     ADMIN_ORDER_STATUS_CHANGED(7002, "Trạng thái đơn đã thay đổi. Vui lòng tải lại trước khi cập nhật", HttpStatus.CONFLICT),
-    ADMIN_ORDER_PAYMENT_INVALID(7003, "Thanh toán không phù hợp để xử lý đơn COD", HttpStatus.CONFLICT),
+    ADMIN_ORDER_PAYMENT_INVALID(7003, "Thanh toán không phù hợp để xử lý đơn hàng", HttpStatus.CONFLICT),
     COD_COLLECTION_REQUIRED(7004, "Bạn phải xác nhận đã giao hàng và thu đủ tiền COD", HttpStatus.BAD_REQUEST)
     ;
 

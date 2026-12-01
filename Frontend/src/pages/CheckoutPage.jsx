@@ -98,11 +98,15 @@ export default function CheckoutPage() {
     try {
       const confirmed = await orderService.checkout(payload);
       if (!mounted.current) return;
-      setReceipt(confirmed);
       finishCheckout();
       // The backend has already cleared the cart transactionally.
       // Only GET it again; a separate DELETE could remove newly added items.
       await reloadCart();
+      if (confirmed.paymentMethod === 'MOMO') {
+        navigate('/payments/momo?orderCode=' + encodeURIComponent(confirmed.orderCode) + '&autoStart=1');
+        return;
+      }
+      setReceipt(confirmed);
     } catch (error) {
       if (!mounted.current) return;
       if (checkoutRejected(error)) {
@@ -275,7 +279,7 @@ export default function CheckoutPage() {
               2. Phương thức thanh toán
             </h2>
 
-            <PaymentMethods value={paymentMethod} onChange={setPaymentMethod} />
+            <PaymentMethods value={paymentMethod} onChange={setPaymentMethod} amount={total} />
           </div>
         </div>
 
@@ -333,7 +337,7 @@ export default function CheckoutPage() {
               disabled={placingOrder || cartBusy || !canCheckout}
               className="w-full py-4 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-2xl text-sm font-bold shadow-lg shadow-indigo-500/25 transition-all cursor-pointer flex items-center justify-center gap-2"
             >
-              <span>{placingOrder ? 'Đang đặt hàng...' : 'Xác nhận đặt hàng'}</span>
+              <span>{placingOrder ? 'Đang đặt hàng...' : paymentMethod === 'MOMO' ? 'Đặt hàng & Thanh toán MoMo' : 'Xác nhận đặt hàng'}</span>
               <ArrowRight className="w-4 h-4" />
             </motion.button>
 

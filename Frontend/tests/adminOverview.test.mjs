@@ -78,3 +78,19 @@ test('revenue derives merchandise from total minus shipping, but never guesses m
   assert.equal(unknown.revenue, null);
   assert.equal(unknown.averageOrder, null);
 });
+
+test('paid MoMo orders count toward completed revenue while pending MoMo stays out of COD pending collection', () => {
+  const summary = salesOverview([
+    snapshotOrder({ paymentMethod: 'MOMO', paymentStatus: 'SUCCESS', status: 'DELIVERED', subtotal: 2500000, total: 2500000, shippingFee: 0 }),
+    snapshotOrder({ paymentMethod: 'MOMO', paymentStatus: 'PENDING', status: 'PENDING', subtotal: 3000000, total: 3000000, shippingFee: 0 }),
+    snapshotOrder({ paymentMethod: 'COD', paymentStatus: 'PENDING', status: 'CONFIRMED', total: 1030000 }),
+  ]);
+  assert.equal(summary.revenue, 2500000);
+  assert.equal(summary.completedOrders, 1);
+  assert.equal(summary.pendingCollection, 1030000);
+  assert.equal(summary.pendingOrders, 1);
+  assert.equal(collectedCod([
+    snapshotOrder({ paymentMethod: 'MOMO', paymentStatus: 'SUCCESS', total: 2500000 }),
+    snapshotOrder({ paymentMethod: 'COD', paymentStatus: 'SUCCESS', total: 1030000 }),
+  ]), 1030000);
+});

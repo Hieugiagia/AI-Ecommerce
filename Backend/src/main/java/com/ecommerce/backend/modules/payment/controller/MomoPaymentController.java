@@ -29,7 +29,8 @@ public class MomoPaymentController {
                         Map.of(
                                 "code", "MOMO",
                                 "enabled", momo.isReady(),
-                                "environment", "sandbox"
+                                "environment", "sandbox",
+                                "maxAmount", momo.maxAmount()
                         )
                 )
         );
