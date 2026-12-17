@@ -26,6 +26,8 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
 
     boolean existsBySlugAndIdNot(String slug, Long id);
 
+    boolean existsByCategoryId(Long categoryId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Product p where p.id = :id")
     Optional<Product> findByIdForCheckout(@Param("id") Long id);

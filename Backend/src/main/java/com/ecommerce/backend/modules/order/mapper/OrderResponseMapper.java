@@ -57,6 +57,8 @@ public class OrderResponseMapper {
                 order.getCreatedAt(),
                 subtotal,
                 order.getShippingFee(),
+                order.getDiscountAmount() == null ? BigDecimal.ZERO : order.getDiscountAmount(),
+                order.getVoucherCode(),
                 order.getTotalAmount(),
                 order.getReceiverName(),
                 order.getReceiverPhone(),

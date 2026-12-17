@@ -14,6 +14,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -46,4 +48,12 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
         where o.orderCode = :orderCode
         """)
     Optional<Order> findByOrderCodeForUpdate(@Param("orderCode") String orderCode);
+
+    @Query("""
+        select o.user.id, count(o)
+        from Order o
+        where o.user.id in :userIds
+        group by o.user.id
+        """)
+    List<Object[]> countOrdersByUserIds(@Param("userIds") Collection<Long> userIds);
 }

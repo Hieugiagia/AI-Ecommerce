@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { cartService } from '../services/cartService';
 import { normalizeCart } from '../services/cartModel';
+import { voucherService } from '../services/voucherService';
 import { useAuth } from './AuthContext';
 import { checkoutStorageKey, readCheckoutAttempt, saveCheckoutAttempt } from '../services/checkoutModel';
 
@@ -19,6 +20,8 @@ function CartSession({ children, authenticated, account }) {
   const [snapshot, setSnapshot] = useState(authenticated ? null : emptyCart);
   const [cartError, setCartError] = useState('');
   const [cartBusy, setCartBusy] = useState(false);
+  const [appliedVoucher, setAppliedVoucher] = useState(null);
+  const [voucherBusy, setVoucherBusy] = useState(false);
   const [voucherError, setVoucherError] = useState('');
   const [pendingCheckout, setPendingCheckout] = useState(() => readCheckoutAttempt(sessionStorage, account));
   const pendingRef = useRef(pendingCheckout);
@@ -105,6 +108,18 @@ function CartSession({ children, authenticated, account }) {
   const shippingFee = subtotal >= 500000 || subtotal === 0 ? 0 : 30000;
   const canCheckout = authenticated && !!snapshot && !cartLoading && !cartBusy && !cartError
     && !pendingCheckout && cart.length > 0 && cart.every((item) => item.available);
+
+  const voucherMinUnmet = !!appliedVoucher && subtotal > 0 && subtotal < appliedVoucher.minimumOrder;
+  const activeVoucher = appliedVoucher && subtotal > 0 && subtotal >= appliedVoucher.minimumOrder
+    ? appliedVoucher
+    : null;
+  const effectiveVoucherError = voucherError || (voucherMinUnmet
+    ? `Giỏ hàng dưới mức tối thiểu cho mã ${appliedVoucher.code}. Hãy thêm sản phẩm hoặc gỡ mã.`
+    : '');
+  const discountAmount = activeVoucher
+    ? Math.min(activeVoucher.voucherDiscountAmount ?? activeVoucher.discountAmount, subtotal)
+    : 0;
+  const total = Math.max(0, subtotal + shippingFee - discountAmount);
   function beginCheckout(payload) {
     if (!canCheckout || inFlight.current || pendingRef.current) {
       return { success: false, error: 'Giỏ hàng chưa sẵn sàng hoặc có đơn đang chờ xác nhận.' };
@@ -126,17 +141,46 @@ function CartSession({ children, authenticated, account }) {
     setPendingCheckout(null);
   }
 
-  const applyVoucher = () => {
-    setVoucherError('Mã giảm giá hiện chưa được hỗ trợ.');
-    return false;
+  const applyVoucher = async (rawCode) => {
+    if (!authenticated) {
+      const error = 'Vui lòng đăng nhập để áp dụng mã giảm giá.';
+      setVoucherError(error);
+      return { success: false, error };
+    }
+    if (subtotal <= 0) {
+      const error = 'Giỏ hàng đang trống.';
+      setVoucherError(error);
+      return { success: false, error };
+    }
+    setVoucherBusy(true);
+    setVoucherError('');
+    try {
+      const preview = await voucherService.previewVoucher(rawCode, subtotal);
+      if (!mounted.current) return { success: false, error: 'Phiên đăng nhập đã thay đổi.' };
+      setAppliedVoucher(preview);
+      return { success: true, voucher: preview };
+    } catch (error) {
+      const message = error.message || 'Không áp dụng được mã giảm giá.';
+      if (mounted.current) {
+        setAppliedVoucher(null);
+        setVoucherError(message);
+      }
+      return { success: false, error: message };
+    } finally {
+      if (mounted.current) setVoucherBusy(false);
+    }
+  };
+
+  const removeVoucher = () => {
+    setAppliedVoucher(null);
+    setVoucherError('');
   };
 
   return <CartContext.Provider value={{
     cart, cartCount: snapshot?.itemCount || 0, subtotal, shippingFee,
-    total: subtotal + shippingFee, discountAmount: 0, appliedVoucher: null, voucherError,
+    total, discountAmount, appliedVoucher: activeVoucher, voucherBusy, voucherError: effectiveVoucherError,
     cartLoading, cartBusy, cartError, canCheckout, pendingCheckout, beginCheckout, finishCheckout,
-    addToCart, updateQuantity, removeFromCart, clearCart, reloadCart, applyVoucher,
-    removeVoucher: () => setVoucherError(''),
+    addToCart, updateQuantity, removeFromCart, clearCart, reloadCart, applyVoucher, removeVoucher,
   }}>{children}</CartContext.Provider>;
 }
 

@@ -11,6 +11,7 @@ import com.ecommerce.backend.modules.payment.repository.PaymentRepository;
 import com.ecommerce.backend.modules.product.entity.Product;
 import com.ecommerce.backend.modules.product.entity.ProductStatus;
 import com.ecommerce.backend.modules.product.repository.ProductRepository;
+import com.ecommerce.backend.modules.promotion.service.VoucherService;
 import com.ecommerce.backend.modules.user.entity.User;
 import com.ecommerce.backend.modules.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +42,7 @@ class MomoPaymentServiceTest {
     @Mock private PaymentRepository payments;
     @Mock private ProductRepository products;
     @Mock private UserRepository users;
+    @Mock private VoucherService voucherService;
     @Mock private PlatformTransactionManager transactionManager;
 
     private MomoPaymentService service;
@@ -48,7 +50,7 @@ class MomoPaymentServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        service = new MomoPaymentService(orders, payments, products, users, transactionManager);
+        service = new MomoPaymentService(orders, payments, products, users, voucherService, transactionManager);
         ReflectionTestUtils.setField(service, "enabled", true);
         ReflectionTestUtils.setField(service, "partnerCode", "PARTNER_TEST");
         ReflectionTestUtils.setField(service, "accessKey", "ACCESS_TEST");
@@ -107,6 +109,7 @@ class MomoPaymentServiceTest {
     @Test
     void ipn_finalFailure_cancelsOrderAndRestocksOnce() throws Exception {
         Order order = sampleOrder("ORD-MOMO-2", 1000000L, 0, 2);
+        order.setVoucherCode("GIAM50K");
         Product product = order.getItems().get(0).getProduct();
         product.setStatus(ProductStatus.OUT_OF_STOCK);
         Payment payment = samplePayment(order, "req-2");
@@ -122,10 +125,12 @@ class MomoPaymentServiceTest {
         assertEquals(PaymentStatus.FAILED, payment.getStatus());
         assertEquals(2, product.getStock());
         assertEquals(ProductStatus.PUBLISHED, product.getStatus());
+        verify(voucherService, times(1)).releaseForCancelledOrder("GIAM50K");
 
-        // IPN thất bại gửi lại lần 2 không hoàn kho trùng
+        // IPN thất bại gửi lại lần 2 không hoàn kho hoặc hoàn voucher trùng
         service.ipn(body);
         assertEquals(2, product.getStock());
+        verify(voucherService, times(1)).releaseForCancelledOrder("GIAM50K");
     }
 
     @Test

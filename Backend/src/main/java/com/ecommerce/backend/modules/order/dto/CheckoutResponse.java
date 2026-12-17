@@ -12,6 +12,8 @@ public record CheckoutResponse(
         OrderStatus status,
         BigDecimal subtotal,
         BigDecimal shippingFee,
+        BigDecimal discountAmount,
+        String voucherCode,
         BigDecimal total,
         PaymentMethod paymentMethod,
         List<CheckoutItemResponse> items

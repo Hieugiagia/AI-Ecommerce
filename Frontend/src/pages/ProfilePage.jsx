@@ -10,17 +10,25 @@ import {
   ShieldCheck,
   Check,
   MapPin,
+  RefreshCcw,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import OrdersPage from './OrdersPage';
 import AddressBook from '../components/AddressBook';
+import MyTradeInHistory from '../components/MyTradeInHistory';
+
+function tabFromSearch(search) {
+  const value = new URLSearchParams(search).get('tab');
+  if (value === 'addresses' || value === 'trade-in' || value === 'info') return value;
+  return 'orders';
+}
 
 export default function ProfilePage() {
   const { user, isAuthenticated, isAdmin, logout, updateProfile, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(location.search).get('tab') === 'addresses' ? 'addresses' : 'orders'); // 'orders', 'info'
+  const [activeTab, setActiveTab] = useState(() => tabFromSearch(location.search));
   const [profileData, setProfileData] = useState({
     fullName: user?.fullName || '',
     phone: user?.phone || '',
@@ -37,7 +45,12 @@ export default function ProfilePage() {
   useEffect(() => {
     setProfileData({ fullName: user?.fullName || '', phone: user?.phone || '', email: user?.email || '' });
   }, [user?.id, user?.fullName, user?.phone, user?.email]);
-  useEffect(() => { if (new URLSearchParams(location.search).get('tab') === 'addresses') setActiveTab('addresses'); }, [location.search]);
+  useEffect(() => {
+    const requested = new URLSearchParams(location.search).get('tab');
+    if (requested === 'addresses' || requested === 'trade-in' || requested === 'info' || requested === 'orders') {
+      setActiveTab(requested);
+    }
+  }, [location.search]);
   function editProfile(field, value) {
     setIsSaved(false); setSaveError('');
     setProfileData(previous => ({ ...previous, [field]: value }));
@@ -173,12 +186,14 @@ export default function ProfilePage() {
           <User className="w-4 h-4" />
           <span>Thông tin tài khoản</span>
         </button>
-        <button type="button" onClick={() => setActiveTab('addresses')} className={'flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border ' + (activeTab === 'addresses' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border-slate-200')}><MapPin size={17}/>Sổ địa chỉ</button>
+        <button type="button" onClick={() => setActiveTab('addresses')} className={'flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border cursor-pointer ' + (activeTab === 'addresses' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100')}><MapPin size={17}/>Sổ địa chỉ</button>
+        <button type="button" onClick={() => setActiveTab('trade-in')} className={'flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border cursor-pointer ' + (activeTab === 'trade-in' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100')}><RefreshCcw size={16}/>Thu cũ đổi mới</button>
       </div>
 
       {/* Tab Content */}
       {activeTab === 'addresses' && <AddressBook key={user.id} user={user}/>}
       {activeTab === 'orders' && <OrdersPage embedded />}
+      {activeTab === 'trade-in' && <MyTradeInHistory key={user.id} showCreateLink />}
 
       {activeTab === 'info' && (
         <div className="p-6 sm:p-8 bg-white border border-slate-200/80 rounded-3xl shadow-sm max-w-2xl space-y-6">

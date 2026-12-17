@@ -22,6 +22,12 @@ public record CheckoutRequest(
 
         @NotNull(message = "Thiếu thông tin giao hàng")
         @Valid
-        ShippingInfoRequest shippingInfo
+        ShippingInfoRequest shippingInfo,
+
+        @Pattern(
+                regexp = "[A-Za-z0-9_-]{1,40}",
+                message = "Mã giảm giá không hợp lệ"
+        )
+        String voucherCode
 ) {
 }

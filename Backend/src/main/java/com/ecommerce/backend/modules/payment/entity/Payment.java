@@ -55,4 +55,19 @@ public class Payment extends BaseEntity {
 
     @Column(name = "momo_started_at")
     private LocalDateTime momoStartedAt;
+
+    @Column(name = "payos_order_code", unique = true)
+    private Long payosOrderCode;
+
+    @Column(name = "payos_payment_link_id", length = 100)
+    private String payosPaymentLinkId;
+
+    @Column(name = "payos_checkout_url", length = 2048)
+    private String payosCheckoutUrl;
+
+    @Column(name = "payos_qr_code", length = 2048)
+    private String payosQrCode;
+
+    @Column(name = "payos_started_at")
+    private LocalDateTime payosStartedAt;
 }

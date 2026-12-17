@@ -64,6 +64,13 @@ public class Order extends BaseEntity {
     @Column(name = "shipping_fee", precision = 15, scale = 2)
     private BigDecimal shippingFee;
 
+    // Snapshot mã giảm giá và số tiền giảm tại thời điểm đặt.
+    @Column(name = "voucher_code", length = 40)
+    private String voucherCode;
+
+    @Column(name = "discount_amount", precision = 15, scale = 2)
+    private BigDecimal discountAmount;
+
     @Column(name = "cancel_reason", length = 500)
     private String cancelReason;
 

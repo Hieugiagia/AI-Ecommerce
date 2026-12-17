@@ -25,8 +25,10 @@ import com.ecommerce.backend.modules.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.ecommerce.backend.modules.notification.service.NotificationService;
 import com.ecommerce.backend.modules.payment.service.MomoPaymentService;
+import com.ecommerce.backend.modules.payment.service.PayosPaymentService;
+import com.ecommerce.backend.modules.promotion.service.VoucherService;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -48,12 +50,16 @@ public class CheckoutServiceImpl implements CheckoutService {
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
     private final MomoPaymentService momoPaymentService;
+    private final PayosPaymentService payosPaymentService;
+    private final NotificationService notificationService;
+    private final VoucherService voucherService;
 
     @Override
     @Transactional
     public CheckoutResponse checkout(String email, CheckoutRequest request) {
         if (request.paymentMethod() != PaymentMethod.COD
-                && request.paymentMethod() != PaymentMethod.MOMO) {
+                && request.paymentMethod() != PaymentMethod.MOMO
+                && request.paymentMethod() != PaymentMethod.PAYOS) {
             throw new AppException(ErrorCode.CHECKOUT_PAYMENT_NOT_SUPPORTED);
         }
 
@@ -107,7 +113,12 @@ public class CheckoutServiceImpl implements CheckoutService {
 
         BigDecimal shippingFee = subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0 ? BigDecimal.ZERO : SHIPPING_FEE;
 
-        BigDecimal total = subtotal.add(shippingFee);
+        VoucherService.AppliedVoucher appliedVoucher =
+                voucherService.consumeForCheckout(request.voucherCode(), subtotal);
+        BigDecimal discountAmount = appliedVoucher == null ? BigDecimal.ZERO : appliedVoucher.discountAmount();
+        String voucherCode = appliedVoucher == null ? null : appliedVoucher.code();
+
+        BigDecimal total = subtotal.add(shippingFee).subtract(discountAmount);
 
         if (total.compareTo(MAX_AMOUNT) > 0) {
             throw new AppException(ErrorCode.CHECKOUT_AMOUNT_INVALID);
@@ -118,6 +129,8 @@ public class CheckoutServiceImpl implements CheckoutService {
         }
         if (request.paymentMethod() == PaymentMethod.MOMO) {
             momoPaymentService.validateCheckout(total);
+        } else if (request.paymentMethod() == PaymentMethod.PAYOS) {
+            payosPaymentService.validateCheckout(total);
         }
 
         ShippingInfoRequest shipping = request.shippingInfo();
@@ -139,6 +152,8 @@ public class CheckoutServiceImpl implements CheckoutService {
                 .user(user)
                 .subtotalAmount(subtotal)
                 .shippingFee(shippingFee)
+                .voucherCode(voucherCode)
+                .discountAmount(discountAmount)
                 .totalAmount(total)
                 .status(OrderStatus.PENDING)
                 .receiverName(shipping.fullName().trim())
@@ -190,6 +205,10 @@ public class CheckoutServiceImpl implements CheckoutService {
             payment.setMomoIpnUrl(
                     momoPaymentService.ipnUrl()
             );
+        } else if (request.paymentMethod() == PaymentMethod.PAYOS) {
+            payment.setPayosOrderCode(
+                    payosPaymentService.generateOrderCode(savedOrder.getId())
+            );
         }
 
         paymentRepository.saveAndFlush(payment);
@@ -197,6 +216,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         // Chỉ xóa giỏ sau khi đã tạo đơn và bản ghi thanh toán.
         cartItemRepository.deleteByUserId(user.getId());
         cartItemRepository.flush();
+        notificationService.orderCreated(savedOrder);
 
         return toResponse(savedOrder);
     }
@@ -242,6 +262,8 @@ public class CheckoutServiceImpl implements CheckoutService {
                 order.getStatus(),
                 order.getSubtotalAmount(),
                 order.getShippingFee(),
+                order.getDiscountAmount() == null ? BigDecimal.ZERO : order.getDiscountAmount(),
+                order.getVoucherCode(),
                 order.getTotalAmount(),
                 paymentMethod,
                 items

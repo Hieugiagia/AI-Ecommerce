@@ -22,7 +22,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.ecommerce.backend.modules.notification.service.NotificationService;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +37,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
     private final OrderResponseMapper orderResponseMapper;
+    private final NotificationService notificationService;
 
     @Override
     public AdminOrderListResponse getOrders(int page, int limit, String status, String q) {
@@ -166,7 +167,8 @@ public class AdminOrderServiceImpl implements AdminOrderService {
             throw new AppException(ErrorCode.COD_COLLECTION_REQUIRED);
         }
 
-        if (payment.getPaymentMethod() == PaymentMethod.MOMO
+        if ((payment.getPaymentMethod() == PaymentMethod.MOMO
+                || payment.getPaymentMethod() == PaymentMethod.PAYOS)
                 && Boolean.TRUE.equals(request.codCollected())) {
             throw new AppException(ErrorCode.ADMIN_ORDER_TRANSITION_INVALID);
         }
@@ -185,6 +187,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
 
         orderRepository.saveAndFlush(order);
         paymentRepository.saveAndFlush(payment);
+        notificationService.orderStatusChanged(order);
 
         return toResponse(order);
     }
@@ -210,11 +213,12 @@ public class AdminOrderServiceImpl implements AdminOrderService {
                 payment.getPaymentMethod() == PaymentMethod.COD
                         && payment.getStatus() == PaymentStatus.PENDING;
 
-        boolean paidMomo =
-                payment.getPaymentMethod() == PaymentMethod.MOMO
+        boolean paidOnline =
+                (payment.getPaymentMethod() == PaymentMethod.MOMO
+                        || payment.getPaymentMethod() == PaymentMethod.PAYOS)
                         && payment.getStatus() == PaymentStatus.SUCCESS;
 
-        return pendingCod || paidMomo;
+        return pendingCod || paidOnline;
     }
 
     private List<OrderStatus> nextStatuses(OrderStatus status) {

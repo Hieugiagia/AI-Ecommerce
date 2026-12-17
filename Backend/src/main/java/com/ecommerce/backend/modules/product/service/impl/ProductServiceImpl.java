@@ -253,6 +253,10 @@ public class ProductServiceImpl implements ProductService {
                 conditions.add(cb.lessThanOrEqualTo(root.get("price"), params.getMaxPrice()));
             }
 
+            if (admin && params.getMaxStock() != null) {
+                conditions.add(cb.lessThanOrEqualTo(root.get("stock"), params.getMaxStock()));
+            }
+
             return cb.and(conditions.toArray(new Predicate[0]));
         };
 
@@ -311,8 +315,12 @@ public class ProductServiceImpl implements ProductService {
             throw new AppException(ErrorCode.PRODUCT_BRAND_NOT_SUPPORTED);
         }
 
-        // API công khai không cho client tự chọn trạng thái.
-        if (!admin && hasValue(params.getStatus())) {
+        // API công khai không cho client tự chọn trạng thái hoặc lọc tồn kho nội bộ.
+        if (!admin && (hasValue(params.getStatus()) || params.getMaxStock() != null)) {
+            throw new AppException(ErrorCode.INVALID_PRODUCT_FILTER);
+        }
+
+        if (params.getMaxStock() != null && params.getMaxStock() < 0) {
             throw new AppException(ErrorCode.INVALID_PRODUCT_FILTER);
         }
     }
