@@ -26,6 +26,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.ecommerce.backend.modules.notification.service.NotificationService;
+import com.ecommerce.backend.modules.promotion.service.VoucherService;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -44,6 +46,9 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
     private final PaymentRepository paymentRepository;
     private final ProductRepository productRepository;
     private final OrderResponseMapper orderResponseMapper;
+    private final NotificationService notificationService;
+    private final VoucherService voucherService;
+
     @Override
     public OrderListResponse getMyOrders(String email, int page, int limit, String status) {
         if (page < 1 || limit < 1 || limit > 50) {
@@ -164,6 +169,8 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
         orderRepository.saveAndFlush(order);
         paymentRepository.saveAndFlush(payment);
+        voucherService.releaseForCancelledOrder(order.getVoucherCode());
+        notificationService.orderStatusChanged(order);
 
         return toResponse(order);
     }

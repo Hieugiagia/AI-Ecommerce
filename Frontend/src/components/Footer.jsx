@@ -10,8 +10,7 @@ import {
   Sparkles,
   Mail,
   MapPin,
-  CreditCard,
-  CheckCircle2,
+  Tag,
   Copy,
   Check,
   ChevronRight,
@@ -19,33 +18,44 @@ import {
 import BrandLogo from './BrandLogo';
 import { STORE_CONFIG } from '../config/storeConfig';
 import { paymentService } from '../services/paymentService';
+import { voucherService } from '../services/voucherService';
+
+const formatVND = (value) =>
+  new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 
 export default function Footer() {
-  const [emailInput, setEmailInput] = useState('');
-  const [isSubscribed, setIsSubscribed] = useState(false);
+  const [featuredVoucher, setFeaturedVoucher] = useState(null);
   const [copiedVoucher, setCopiedVoucher] = useState(false);
   const [momoEnabled, setMomoEnabled] = useState(null);
+  const [payosEnabled, setPayosEnabled] = useState(null);
 
   useEffect(() => {
     let active = true;
     paymentService.methods()
       .then((data) => {
-        if (active) setMomoEnabled(data.momoEnabled);
+        if (active) {
+          setMomoEnabled(data.momoEnabled);
+          setPayosEnabled(data.payosEnabled);
+        }
       })
       .catch(() => {
-        if (active) setMomoEnabled(false);
+        if (active) {
+          setMomoEnabled(false);
+          setPayosEnabled(false);
+        }
+      });
+    voucherService.getActiveVouchers()
+      .then((list) => {
+        if (active) setFeaturedVoucher(list[0] || null);
+      })
+      .catch(() => {
+        if (active) setFeaturedVoucher(null);
       });
     return () => { active = false; };
   }, []);
 
-  const handleSubscribe = (e) => {
-    e.preventDefault();
-    if (!emailInput.trim()) return;
-    setIsSubscribed(true);
-  };
-
   const handleCopyCode = (code) => {
-    navigator.clipboard.writeText(code);
+    navigator.clipboard?.writeText(code).catch(() => {});
     setCopiedVoucher(true);
     setTimeout(() => setCopiedVoucher(false), 2000);
   };
@@ -81,10 +91,10 @@ export default function Footer() {
       color: 'from-indigo-500/10 to-violet-500/10 text-indigo-600 border-indigo-200/60',
     },
     {
-      icon: CreditCard,
-      title: 'Trả góp 0% lãi suất',
-      desc: 'Duyệt hồ sơ nhanh qua CCCD/Thẻ',
-      badge: '0% LÃI',
+      icon: Tag,
+      title: 'Ưu đãi & Mã giảm giá',
+      desc: 'Áp mã trực tiếp tại Giỏ hàng',
+      badge: 'VOUCHER',
       color: 'from-amber-500/10 to-orange-500/10 text-amber-600 border-amber-200/60',
     },
   ];
@@ -132,73 +142,63 @@ export default function Footer() {
         </div>
       </div>
 
-      {/* ================= 2. BANNER ĐĂNG KÝ VOUCHER ĐỘC QUYỀN ================= */}
+      {/* ================= 2. BANNER VOUCHER THẬT TỪ HỆ THỐNG ================= */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10">
         <div className="footer-newsletter p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xl shadow-slate-900/10 relative overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-6 border border-slate-800">
-          {/* Glowing particle accents */}
           <div className="footer-newsletter-glow absolute top-0 right-1/3 w-64 h-64 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none" />
           <div className="footer-newsletter-glow absolute -bottom-10 -left-10 w-48 h-48 bg-violet-500/20 rounded-full blur-2xl pointer-events-none" />
 
           <div className="space-y-2 relative z-10 max-w-xl">
             <div className="footer-newsletter-tag inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-bold">
               <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
-              <span>Ưu Đãi Độc Quyền Thành Viên Zentro Store</span>
+              <span>Ưu Đãi Đang Mở Tại Zentro Store</span>
             </div>
-            <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-              Nhận ngay Voucher <span className="bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 bg-clip-text text-transparent">50.000 ₫</span> cho đơn đầu tiên
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Đăng ký email để nhận thông báo sớm nhất về các đợt Flash Sale cùng các cập nhật thiết bị công nghệ AI mới nhất.
-            </p>
+            {featuredVoucher ? (
+              <>
+                <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                  Giảm ngay <span className="bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 bg-clip-text text-transparent">{formatVND(featuredVoucher.discountAmount)}</span> khi nhập mã
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  {featuredVoucher.minimumOrder > 0
+                    ? `Áp dụng cho đơn từ ${formatVND(featuredVoucher.minimumOrder)} · Còn ${featuredVoucher.remainingUses} lượt sử dụng.`
+                    : `Áp dụng cho mọi đơn hàng · Còn ${featuredVoucher.remainingUses} lượt sử dụng.`}
+                </p>
+              </>
+            ) : (
+              <>
+                <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                  Miễn phí vận chuyển cho đơn từ <span className="bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 bg-clip-text text-transparent">500.000 ₫</span>
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  Theo dõi kho khuyến mãi để cập nhật mã giảm giá mới nhất và chương trình thu cũ đổi mới chính hãng.
+                </p>
+              </>
+            )}
           </div>
 
-          <div className="relative z-10 w-full lg:w-auto shrink-0">
-            {!isSubscribed ? (
-              <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-2 max-w-md w-full">
-                <div className="relative flex-1">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    required
-                    aria-label="Email nhận ưu đãi"
-                    placeholder="Nhập địa chỉ email của bạn..."
-                    value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
-                    className="w-full pl-11 pr-4 py-3 bg-white/10 hover:bg-white/15 focus:bg-white/20 border border-white/20 rounded-full text-xs sm:text-sm text-white placeholder:text-slate-400 outline-none focus:border-indigo-400 transition-all backdrop-blur-sm"
-                  />
-                </div>
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  type="submit"
-                  className="px-6 py-3 bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white font-bold text-xs sm:text-sm rounded-full shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-2 cursor-pointer transition-all shrink-0"
+          <div className="relative z-10 w-full lg:w-auto shrink-0 flex flex-wrap items-center gap-3">
+            {featuredVoucher && (
+              <div className="px-4 py-2.5 bg-white/10 border border-white/20 rounded-2xl flex items-center gap-3 backdrop-blur-sm">
+                <span className="font-mono font-black text-amber-300 text-sm">
+                  {featuredVoucher.code}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCopyCode(featuredVoucher.code)}
+                  className="px-3 py-1 bg-white/20 hover:bg-white/30 text-white text-xs font-bold rounded-full cursor-pointer transition-colors inline-flex items-center gap-1"
                 >
-                  <span>Nhận Mã Ngay</span>
-                  <ArrowRight className="w-4 h-4" />
-                </motion.button>
-              </form>
-            ) : (
-              <div className="p-4 bg-emerald-500/20 border border-emerald-400/40 rounded-2xl flex items-center gap-3 backdrop-blur-sm">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-white">Đăng ký thành công! Mã ưu đãi của bạn:</p>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="font-mono font-black text-amber-300 text-sm bg-black/30 px-2 py-0.5 rounded border border-amber-300/30">
-                      WELCOME50K
-                    </span>
-                    <button
-                      onClick={() => handleCopyCode('WELCOME50K')}
-                      className="px-2.5 py-0.5 bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold rounded-full cursor-pointer transition-colors inline-flex items-center gap-1"
-                    >
-                      {copiedVoucher ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
-                      <span>{copiedVoucher ? 'Đã sao chép' : 'Sao chép'}</span>
-                    </button>
-                  </div>
-                </div>
+                  {copiedVoucher ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedVoucher ? 'Đã sao chép' : 'Sao chép'}</span>
+                </button>
               </div>
             )}
+            <Link
+              to="/khuyen-mai"
+              className="px-6 py-3 bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white font-bold text-xs sm:text-sm rounded-full shadow-lg shadow-indigo-500/30 inline-flex items-center justify-center gap-2 transition-all shrink-0"
+            >
+              <span>Xem kho khuyến mãi</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
         </div>
       </div>
@@ -261,28 +261,28 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <a href="#installment" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5 group">
+                <Link to="/khuyen-mai" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5 group">
                   <ChevronRight className="w-3 h-3 text-slate-300 group-hover:text-indigo-600 transition-transform group-hover:translate-x-0.5" />
-                  <span>Mua hàng trả góp 0% lãi suất qua thẻ</span>
-                </a>
+                  <span>Kho mã giảm giá &amp; khuyến mãi</span>
+                </Link>
               </li>
               <li>
-                <a href="#warranty" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5 group">
+                <Link to="/thu-cu-doi-moi" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5 group">
                   <ChevronRight className="w-3 h-3 text-slate-300 group-hover:text-indigo-600 transition-transform group-hover:translate-x-0.5" />
-                  <span>Chính sách bảo hành &amp; 1 đổi 1 trong 30 ngày</span>
-                </a>
+                  <span>Thu cũ đổi mới - Định giá nhanh</span>
+                </Link>
               </li>
               <li>
-                <a href="#tradein" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5 group">
+                <Link to="/orders" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5 group">
                   <ChevronRight className="w-3 h-3 text-slate-300 group-hover:text-indigo-600 transition-transform group-hover:translate-x-0.5" />
-                  <span>Thu cũ đổi mới - Trợ giá đến 2.500.000 ₫</span>
-                </a>
+                  <span>Tra cứu trạng thái đơn hàng</span>
+                </Link>
               </li>
               <li>
-                <a href="#shipping" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5 group">
+                <Link to="/profile" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5 group">
                   <ChevronRight className="w-3 h-3 text-slate-300 group-hover:text-indigo-600 transition-transform group-hover:translate-x-0.5" />
-                  <span>Chính sách giao hàng siêu tốc 2H</span>
-                </a>
+                  <span>Quản lý tài khoản &amp; sổ địa chỉ</span>
+                </Link>
               </li>
             </ul>
           </div>
@@ -332,36 +332,30 @@ export default function Footer() {
               Thanh Toán An Toàn
             </h4>
             <p className="text-xs text-slate-500 leading-relaxed">
-              {momoEnabled
-                ? 'Hỗ trợ thanh toán COD và Ví MoMo (Sandbox). Phương thức khả dụng được hiển thị khi đặt hàng.'
-                : 'Thanh toán COD đang được hỗ trợ. MoMo Sandbox đang chờ kích hoạt; các cổng thanh toán khác chưa tích hợp.'}
+              {payosEnabled && momoEnabled
+                ? 'Hỗ trợ COD, chuyển khoản VietQR (PayOS) và Ví MoMo (Sandbox). Phương thức khả dụng được hiển thị khi đặt hàng.'
+                : payosEnabled
+                  ? 'Hỗ trợ thanh toán COD và chuyển khoản VietQR (PayOS) tự động xác nhận.'
+                  : momoEnabled
+                    ? 'Hỗ trợ thanh toán COD và Ví MoMo (Sandbox). VietQR (PayOS) đang chờ kích hoạt.'
+                    : 'Hỗ trợ thanh toán COD. Chuyển khoản VietQR (PayOS) sẽ tự mở khi hoàn tất cấu hình.'}
             </p>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className={`grid gap-2 ${momoEnabled ? 'grid-cols-3' : 'grid-cols-2'}`}>
               <div className="p-2.5 bg-emerald-50/60 border border-emerald-200/80 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
                 <span className="text-emerald-700 block text-xs font-black">COD</span>
                 <span>Đang hỗ trợ</span>
               </div>
-              <div className={`p-2.5 border rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors ${momoEnabled ? 'bg-orange-50/70 border-orange-200/80' : 'bg-slate-50 border-slate-200/80 hover:bg-indigo-50/50 hover:border-indigo-200'}`}>
-                <span className="text-pink-600 block text-xs font-black">MoMo</span>
-                <span>{momoEnabled === null ? 'Đang kiểm tra' : momoEnabled ? 'Sandbox · Sẵn sàng' : 'Chờ kích hoạt'}</span>
-              </div>
-              <div className="p-2.5 bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 hover:border-indigo-200 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
+              <div className={`p-2.5 border rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors ${payosEnabled ? 'bg-emerald-50/70 border-emerald-200/80' : 'bg-slate-50 border-slate-200/80 hover:bg-indigo-50/50 hover:border-indigo-200'}`}>
                 <span className="text-blue-600 block text-xs font-black">VietQR</span>
-                <span>Chưa tích hợp</span>
+                <span>{payosEnabled === null ? 'Đang kiểm tra' : payosEnabled ? 'PayOS · Sẵn sàng' : 'Chờ kích hoạt'}</span>
               </div>
-              <div className="p-2.5 bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 hover:border-indigo-200 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
-                <span className="text-blue-700 block text-xs font-black">ZaloPay</span>
-                <span>Chưa tích hợp</span>
-              </div>
-              <div className="p-2.5 bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 hover:border-indigo-200 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
-                <span className="text-amber-600 block text-xs font-black">VNPAY</span>
-                <span>Chưa tích hợp</span>
-              </div>
-              <div className="p-2.5 bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 hover:border-indigo-200 rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors">
-                <span className="text-indigo-600 block text-xs font-black">VISA/Master</span>
-                <span>Chưa tích hợp</span>
-              </div>
+              {momoEnabled && (
+                <div className="p-2.5 border rounded-2xl text-center text-[10px] font-bold text-slate-800 transition-colors bg-orange-50/70 border-orange-200/80">
+                  <span className="text-pink-600 block text-xs font-black">MoMo</span>
+                  <span>Sandbox · Sẵn sàng</span>
+                </div>
+              )}
             </div>
           </div>
         </div>

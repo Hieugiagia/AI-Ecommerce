@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, LayoutGrid, ShoppingBag, Package, FolderTree, Search, LogOut, Store, SlidersHorizontal, Users, Tag, Sparkles, CircleHelp, Menu, X, PanelLeftClose, PanelLeftOpen, Boxes } from 'lucide-react';
+import { ChevronDown, LayoutGrid, ShoppingBag, Package, FolderTree, Search, LogOut, Store, SlidersHorizontal, Users, Tag, CircleHelp, Menu, X, PanelLeftClose, PanelLeftOpen, Boxes } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import BrandLogo from '../components/BrandLogo';
 import NotificationDropdown from '../components/NotificationDropdown';
@@ -13,11 +13,11 @@ const groups = [
   {label:'Danh mục',path:'/admin/categories',icon:FolderTree},
   {label:'Tồn kho',path:'/admin/products?tab=low_stock',icon:Boxes},
   {label:'Đơn hàng',path:'/admin/orders',icon:ShoppingBag},
+  {label:'Thu cũ đổi mới',path:'/admin/trade-ins',icon:Package},
   {label:'Khách hàng',path:'/admin/orders?tab=customers',icon:Users},
  ]},
  { label:'CÔNG CỤ', links:[
-  {label:'Khuyến mãi',path:'/admin/dashboard?tab=promotions',icon:Tag},
-  {label:'Trợ lý AI',path:'/admin/dashboard?tab=ai_forecast',icon:Sparkles},
+  {label:'Khuyến mãi',path:'/admin/vouchers',icon:Tag},
   {label:'Cài đặt cửa hàng',path:'/admin/categories?tab=settings',icon:SlidersHorizontal},
  ]},
 ];

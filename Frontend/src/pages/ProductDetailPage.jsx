@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -14,21 +14,30 @@ import {
   Heart,
   Gift,
   Phone,
-  CreditCard,
   Box,
-  ThumbsUp,
-  MessageSquare,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import ProductCard from '../components/ProductCard';
 import { productService } from '../services/productService';
+import { apiRequest } from '../services/api';
 import { loadProductOptions } from '../services/productOptionsService';
 import { optionPurchase } from '../services/productOptionsModel';
 import ProductOptions from '../components/ProductOptions';
+import ProductReviews from '../components/ProductReviews';
 import { formatDisplayDate } from '../services/dateDisplay';
 import '../styles/product-options.css';
 import { STORE_CONFIG } from '../config/storeConfig';
+
+const WISHLIST_KEY = 'ai_ecommerce_wishlist';
+function readWishlist() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WISHLIST_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function ProductDetailPage() {
   const { id } = useParams();
@@ -103,64 +112,43 @@ export default function ProductDetailPage() {
   }
   const [activeTab, setActiveTab] = useState('specs'); // 'specs', 'desc', 'reviews'
   const [isAdded, setIsAdded] = useState(false);
-  const [isWishlist, setIsWishlist] = useState(false);
+  const [wishlistIds, setWishlistIds] = useState(readWishlist);
+  const [reviewSummary, setReviewSummary] = useState({ productId: null, total: 0, averageRating: null });
+  const tabsSectionRef = useRef(null);
 
-  // Review state
-  const [reviews, setReviews] = useState([
-    {
-      id: 1,
-      author: 'Nguyễn Tiến Đạt',
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=80&auto=format&fit=crop&q=80',
-      rating: 5,
-      date: '2 ngày trước',
-      verified: true,
-      comment: 'Máy cầm rất đầm tay, viền titan nhẹ hơn hẳn bản tiền nhiệm. Màu Titan Tự Nhiên ở ngoài đẹp sang trọng, giao hàng Zentro Store nhanh trong 1 giờ!',
-      likes: 14,
-    },
-    {
-      id: 2,
-      author: 'Hoàng Mai Phương',
-      avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=80&auto=format&fit=crop&q=80',
-      rating: 5,
-      date: '5 ngày trước',
-      verified: true,
-      comment: 'Chip cực kỳ mượt, chạy các tác vụ AI và render video không bị nóng. Được trợ giá thu cũ 2 triệu rất tiết kiệm.',
-      likes: 9,
-    },
-    {
-      id: 3,
-      author: 'Lê Quốc Bảo',
-      avatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=80&auto=format&fit=crop&q=80',
-      rating: 5,
-      date: '1 tuần trước',
-      verified: true,
-      comment: 'Camera zoom nét từng chi tiết. Nhân viên tư vấn nhiệt tình, hỗ trợ chuyển dữ liệu máy cũ qua máy mới miễn phí.',
-      likes: 21,
-    },
-  ]);
+  const hasOptions = !!optionsData?.options.length;
+  const purchaseProduct = product && optionsForSlug === product.slug && !optionsState.loading && !optionsState.error
+    ? (hasOptions ? optionPurchase(selectedOption) : product)
+    : null;
+  const activeReviewProductId = purchaseProduct?.id ?? product?.id ?? null;
 
-  const [newReviewText, setNewReviewText] = useState('');
-  const [newRating, setNewRating] = useState(5);
-  const [reviewSubmitted, setReviewSubmitted] = useState(false);
+  useEffect(() => {
+    if (!activeReviewProductId) return;
+    let active = true;
+    apiRequest(`/reviews/product/${activeReviewProductId}?page=1`)
+      .then((res) => {
+        if (active && Number.isInteger(res?.total)) {
+          setReviewSummary({
+            productId: activeReviewProductId,
+            total: res.total,
+            averageRating: typeof res.averageRating === 'number' ? res.averageRating : null,
+          });
+        }
+      })
+      .catch(() => { /* Keep fallback text if reviews cannot be loaded */ });
+    return () => { active = false; };
+  }, [activeReviewProductId]);
 
-  const handleAddReview = (e) => {
-    e.preventDefault();
-    if (!newReviewText.trim()) return;
-    const newRev = {
-      id: Date.now(),
-      author: isAuthenticated ? 'Khách hàng thân thiết' : 'Khách hàng Zentro Store',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=80&auto=format&fit=crop&q=80',
-      rating: newRating,
-      date: 'Vừa xong',
-      verified: true,
-      comment: newReviewText.trim(),
-      likes: 1,
-    };
-    setReviews([newRev, ...reviews]);
-    setNewReviewText('');
-    setReviewSubmitted(true);
-    setTimeout(() => setReviewSubmitted(false), 3000);
-  };
+  function toggleWishlist() {
+    if (!product?.id) return;
+    setWishlistIds((prev) => {
+      const next = prev.includes(product.id)
+        ? prev.filter((item) => item !== product.id)
+        : [...prev, product.id];
+      try { localStorage.setItem(WISHLIST_KEY, JSON.stringify(next)); } catch { /* ignore storage errors */ }
+      return next;
+    });
+  }
 
   if (detailState.id !== id) {
     return <p role="status" className="p-12 text-center">Đang tải sản phẩm...</p>;
@@ -172,8 +160,8 @@ export default function ProductDetailPage() {
     return <div className="p-12 text-center"><h1 className="text-xl font-bold">Không tìm thấy sản phẩm</h1><p className="mt-2">Sản phẩm không tồn tại hoặc hiện chưa được công khai.</p><Link className="mt-4 inline-block text-indigo-600 underline" to="/products">Xem các sản phẩm khác</Link></div>;
   }
 
-  const hasOptions = !!optionsData?.options.length;
-  const purchaseProduct = optionsForSlug !== product.slug || optionsState.loading || optionsState.error ? null : hasOptions ? optionPurchase(selectedOption) : product;
+  const isWishlist = wishlistIds.includes(product.id);
+  const currentReviewSummary = reviewSummary.productId === activeReviewProductId ? reviewSummary : null;
   const currentPrice = hasOptions ? selectedOption?.product?.price ?? selectedOption?.referencePrice ?? product.price : product.price;
   const currentOriginalPrice = hasOptions ? currentPrice : product.originalPrice;
   const currentStock = purchaseProduct?.stock || 0;
@@ -241,7 +229,7 @@ export default function ProductDetailPage() {
               Chính Hãng VN/A
             </span>
             <span className="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-2xs">
-              Trả góp 0%
+              Bảo hành 12 tháng
             </span>
             {product.tag && (
               <span className="bg-gradient-to-r from-violet-50 to-indigo-50 text-violet-700 border border-violet-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
@@ -257,11 +245,23 @@ export default function ProductDetailPage() {
 
         {/* Rating & Hotline */}
         <div className="flex items-center gap-3 text-xs shrink-0">
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-3.5 py-1.5 rounded-full">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('reviews');
+              tabsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="flex items-center gap-1.5 bg-slate-50 hover:bg-indigo-50 border border-slate-200/80 px-3.5 py-1.5 rounded-full cursor-pointer transition-colors"
+          >
             <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-            <span className="font-extrabold text-slate-900">{product.rating}</span>
-            <span className="text-slate-400">({product.ratingCount || 128} đánh giá)</span>
-          </div>
+            {currentReviewSummary && currentReviewSummary.total > 0 ? (
+              <span className="font-semibold text-slate-700">
+                {currentReviewSummary.averageRating}/5 ({currentReviewSummary.total} đánh giá)
+              </span>
+            ) : (
+              <span className="text-slate-500">Chưa có đánh giá</span>
+            )}
+          </button>
 
           <div className="hidden sm:flex items-center gap-1.5 text-slate-600 bg-slate-50 border border-slate-200/80 px-3.5 py-1.5 rounded-full">
             <Phone className="w-3.5 h-3.5 text-indigo-600" />
@@ -301,9 +301,10 @@ export default function ProductDetailPage() {
             {/* Wishlist button */}
             <div className="absolute top-4 right-4 flex items-center gap-2">
               <button
-                onClick={() => setIsWishlist(!isWishlist)}
+                type="button"
+                onClick={toggleWishlist}
                 className="p-2.5 rounded-full bg-white/90 backdrop-blur-xs border border-slate-200 hover:bg-white text-slate-600 hover:text-rose-500 transition-all cursor-pointer shadow-xs"
-                title="Yêu thích"
+                title={isWishlist ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
               >
                 <Heart
                   className={`w-5 h-5 ${isWishlist ? 'fill-rose-500 text-rose-500' : ''}`}
@@ -414,12 +415,12 @@ export default function ProductDetailPage() {
               )}
             </div>
 
-            {/* AI Club rebate badge */}
             <div className="flex items-center gap-2 text-xs font-medium text-slate-700 bg-white border border-slate-200/80 p-3 rounded-2xl shadow-2xs">
-              <Sparkles className="w-4 h-4 text-violet-600 shrink-0" />
+              <Truck className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>
-                <strong>Hội viên AI Club:</strong> Tích luỹ thêm 1% điểm (tương đương{' '}
-                <strong className="text-indigo-600">{formatVND(Math.round(currentPrice * 0.01))}</strong>) cho lần mua kế tiếp.
+                {currentPrice >= 500000
+                  ? 'Sản phẩm đủ điều kiện Miễn phí vận chuyển toàn quốc.'
+                  : 'Miễn phí vận chuyển cho đơn hàng từ 500.000 ₫.'}
               </span>
             </div>
           </div>
@@ -427,11 +428,11 @@ export default function ProductDetailPage() {
           <ProductOptions data={optionsData} selected={selectedOption} onSelect={selectOption}
             loading={optionsState.loading} error={optionsState.error}
             onRetry={() => setOptionsRetry(value => value + 1)}/>
-          {/* 4. HỘP KHUYẾN MÃI ĐẶC QUYỀN */}
+          {/* 4. HỘP ƯU ĐÃI THẬT */}
           <div className="border border-indigo-200/80 bg-indigo-50/20 rounded-3xl p-5 space-y-3">
             <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs sm:text-sm uppercase tracking-wide">
               <Gift className="w-4 h-4 text-indigo-600" />
-              <span>Khuyến Mãi Đặc Biệt Khi Mua Hôm Nay</span>
+              <span>Quyền Lợi &amp; Ưu Đãi Tại Zentro Store</span>
             </div>
             <div className="space-y-2 text-xs text-slate-700">
               <div className="flex items-start gap-2.5">
@@ -439,7 +440,9 @@ export default function ProductDetailPage() {
                   1
                 </span>
                 <span>
-                  <strong>Thu cũ đổi mới:</strong> Trợ giá ngay đến <strong>2.000.000đ</strong> khi lên đời thiết bị mới.
+                  <strong>Mã giảm giá:</strong> Lấy mã đang hoạt động tại{' '}
+                  <Link to="/khuyen-mai" className="text-indigo-700 underline font-semibold">Kho khuyến mãi</Link>{' '}
+                  và áp trực tiếp khi thanh toán.
                 </span>
               </div>
               <div className="flex items-start gap-2.5">
@@ -447,7 +450,9 @@ export default function ProductDetailPage() {
                   2
                 </span>
                 <span>
-                  <strong>Ưu đãi thanh toán:</strong> Giảm thêm <strong>500.000đ</strong> khi thanh toán qua VietQR / Ví MoMo / Thẻ tín dụng.
+                  <strong>Thu cũ đổi mới:</strong> Gửi thông tin máy cũ tại{' '}
+                  <Link to="/thu-cu-doi-moi" className="text-indigo-700 underline font-semibold">Thu cũ đổi mới</Link>{' '}
+                  để được cửa hàng liên hệ báo giá.
                 </span>
               </div>
               <div className="flex items-start gap-2.5">
@@ -455,7 +460,7 @@ export default function ProductDetailPage() {
                   3
                 </span>
                 <span>
-                  <strong>Bảo hành VIP:</strong> 1 đổi 1 trong 12 tháng tại hệ thống ủy quyền chính hãng.
+                  <strong>Bảo hành chính hãng:</strong> Đổi mới trong 30 ngày nếu lỗi nhà sản xuất, bảo hành 12 tháng.
                 </span>
               </div>
             </div>
@@ -488,72 +493,57 @@ export default function ProductDetailPage() {
 
           {addError && <p role="alert" className="text-sm text-rose-700">{addError}</p>}
           {!optionsState.loading && !optionsState.error && (selectedOption?.product || !hasOptions) && currentStock <= 0 && <p className="text-sm text-amber-700">Sản phẩm hiện đã hết hàng.</p>}
-          {/* 7. CỤM NÚT MUA HÀNG (SaaS MotionSites Style) */}
+          {/* 7. CỤM NÚT MUA HÀNG */}
           <div className="space-y-3 pt-2">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* NÚT 1: MUA NGAY (Indigo/Violet Gradient) */}
+              {/* NÚT 1: MUA NGAY */}
               <motion.button
+                type="button"
                 whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={handleBuyNow}
                 disabled={cartBusy || !canPurchase}
-                className="w-full py-4 px-4 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-2xl font-black text-sm uppercase transition-all shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/35 cursor-pointer flex flex-col items-center justify-center"
+                className="w-full py-4 px-4 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-2xl font-black text-sm uppercase transition-all shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/35 cursor-pointer flex flex-col items-center justify-center disabled:opacity-50"
               >
                 <span className="flex items-center gap-1.5 text-base tracking-wide">
                   <Zap className="w-4 h-4 fill-amber-300 text-amber-300" />
                   MUA NGAY
                 </span>
                 <span className="text-[10px] font-medium opacity-90 lowercase first-letter:uppercase">
-                  Giao tận nơi 2h hoặc nhận tại cửa hàng
+                  Thanh toán COD hoặc ví điện tử
                 </span>
               </motion.button>
 
-              {/* NÚT 2: TRẢ GÓP 0% */}
+              {/* NÚT 2: THÊM VÀO GIỎ HÀNG */}
               <motion.button
-                whileHover={{ scale: 1.01 }}
+                type="button"
                 whileTap={{ scale: 0.98 }}
-                onClick={handleBuyNow}
-                disabled={cartBusy || !canPurchase}
-                className="w-full py-4 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl font-black text-sm uppercase transition-all shadow-md shadow-slate-900/10 cursor-pointer flex flex-col items-center justify-center"
+                onClick={handleAddToCart}
+                disabled={cartBusy || isAdded || !canPurchase}
+                className={`w-full py-4 px-6 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer border disabled:opacity-50 ${
+                  isAdded
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/20'
+                    : 'bg-white hover:bg-indigo-50 text-slate-800 hover:text-indigo-600 border-slate-200 hover:border-indigo-300 shadow-xs'
+                }`}
               >
-                <span className="flex items-center gap-1.5 text-base tracking-wide">
-                  <CreditCard className="w-4 h-4 text-indigo-400" />
-                  TRẢ GÓP 0%
-                </span>
-                <span className="text-[10px] font-medium opacity-90 lowercase first-letter:uppercase">
-                  Duyệt hồ sơ nhanh 5 phút qua thẻ / CCCD
-                </span>
+                {isAdded ? (
+                  <>
+                    <Check className="w-4 h-4" /> Đã thêm vào giỏ hàng!
+                  </>
+                ) : (
+                  <>
+                    <ShoppingCart className="w-4 h-4 text-indigo-600" />
+                    <span>Thêm vào giỏ hàng</span>
+                  </>
+                )}
               </motion.button>
             </div>
-
-            {/* NÚT 3: THÊM VÀO GIỎ HÀNG */}
-            <motion.button
-              whileTap={{ scale: 0.98 }}
-              onClick={handleAddToCart}
-              disabled={cartBusy || isAdded || !canPurchase}
-              className={`w-full py-3.5 px-6 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer border ${
-                isAdded
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/20'
-                  : 'bg-white hover:bg-indigo-50 text-slate-800 hover:text-indigo-600 border-slate-200 hover:border-indigo-300 shadow-xs'
-              }`}
-            >
-              {isAdded ? (
-                <>
-                  <Check className="w-4 h-4" /> Đã thêm vào giỏ hàng thành công!
-                </>
-              ) : (
-                <>
-                  <ShoppingCart className="w-4 h-4 text-indigo-600" />
-                  <span>Thêm vào giỏ hàng</span>
-                </>
-              )}
-            </motion.button>
           </div>
         </div>
       </div>
 
       {/* 4. TABS THÔNG TIN CHI TIẾT & ĐÁNH GIÁ */}
-      <div className="pt-8 border-t border-slate-200/80">
+      <div ref={tabsSectionRef} className="pt-8 border-t border-slate-200/80">
         <div className="flex items-center gap-4 border-b border-slate-200 pb-3 overflow-x-auto">
           <button
             onClick={() => setActiveTab('specs')}
@@ -583,7 +573,7 @@ export default function ProductDetailPage() {
                 : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
-            Đánh giá của khách hàng ({reviews.length})
+            Đánh giá của khách hàng
           </button>
         </div>
 
@@ -640,157 +630,7 @@ export default function ProductDetailPage() {
             </div>
           )}
 
-          {/* TAB 3: ĐÁNH GIÁ KHÁCH HÀNG & FORM BÌNH LUẬN */}
-          {activeTab === 'reviews' && (
-            <div className="max-w-3xl space-y-6">
-              {/* Thống kê sao */}
-              <div className="p-6 bg-white border border-slate-200/80 rounded-3xl flex flex-col sm:flex-row items-center gap-6 shadow-xs">
-                <div className="text-center sm:border-r sm:border-slate-100 sm:pr-8">
-                  <div className="text-4xl font-black text-indigo-600">{product.rating}/5</div>
-                  <div className="flex items-center gap-1 justify-center text-amber-400 my-1.5">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className="w-4 h-4 fill-amber-400" />
-                    ))}
-                  </div>
-                  <div className="text-xs text-slate-400">{reviews.length} lượt đánh giá thực tế</div>
-                </div>
-
-                <div className="flex-1 space-y-2 w-full text-xs text-slate-600">
-                  <div className="flex items-center gap-2">
-                    <span className="w-10 font-semibold">5 sao</span>
-                    <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="w-[90%] h-full bg-indigo-500 rounded-full" />
-                    </div>
-                    <span className="w-8 text-right text-slate-400">90%</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-10 font-semibold">4 sao</span>
-                    <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="w-[10%] h-full bg-indigo-500 rounded-full" />
-                    </div>
-                    <span className="w-8 text-right text-slate-400">10%</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-10 font-semibold">3 sao</span>
-                    <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="w-0 h-full bg-indigo-500 rounded-full" />
-                    </div>
-                    <span className="w-8 text-right text-slate-400">0%</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Form gửi đánh giá */}
-              <form onSubmit={handleAddReview} className="p-6 bg-white border border-slate-200/80 rounded-3xl shadow-xs space-y-4">
-                <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-                  <MessageSquare className="w-4 h-4 text-indigo-600" />
-                  <span>Gửi nhận xét của bạn về sản phẩm</span>
-                </h4>
-                <div>
-                  <label className="text-xs text-slate-500 block mb-1.5 font-medium">Đánh giá số sao:</label>
-                  <div className="flex items-center gap-2">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        type="button"
-                        key={star}
-                        onClick={() => setNewRating(star)}
-                        className="cursor-pointer transition-transform hover:scale-110"
-                      >
-                        <Star
-                          className={`w-5 h-5 ${
-                            star <= newRating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'
-                          }`}
-                        />
-                      </button>
-                    ))}
-                    <span className="text-xs font-bold text-slate-700 ml-2">
-                      {newRating === 5 ? 'Tuyệt vời, rất hài lòng' : `${newRating} sao`}
-                    </span>
-                  </div>
-                </div>
-
-                <div>
-                  <textarea
-                    rows={3}
-                    value={newReviewText}
-                    onChange={(e) => setNewReviewText(e.target.value)}
-                    placeholder="Chia sẻ trải nghiệm sử dụng, cảm nhận về chất lượng máy, nhân viên tư vấn..."
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs sm:text-sm text-slate-800 outline-none focus:bg-white focus:border-indigo-500 transition-colors"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between">
-                  {reviewSubmitted ? (
-                    <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
-                      <Check className="w-4 h-4" /> Cảm ơn bạn! Đánh giá đã được ghi nhận.
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-slate-400">
-                      Đánh giá sẽ được hiển thị ngay sau khi gửi.
-                    </span>
-                  )}
-
-                  <motion.button
-                    whileTap={{ scale: 0.98 }}
-                    type="submit"
-                    className="px-5 py-2.5 bg-slate-900 hover:bg-indigo-600 text-white rounded-full text-xs font-bold transition-all shadow-md cursor-pointer"
-                  >
-                    Gửi nhận xét
-                  </motion.button>
-                </div>
-              </form>
-
-              {/* Danh sách đánh giá đã có */}
-              <div className="space-y-4">
-                {reviews.map((rev) => (
-                  <div
-                    key={rev.id}
-                    className="p-5 bg-white border border-slate-200/80 rounded-3xl space-y-3 shadow-xs"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={rev.avatar}
-                          alt={rev.author}
-                          className="w-9 h-9 rounded-full object-cover ring-2 ring-slate-100"
-                        />
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs sm:text-sm text-slate-900">
-                              {rev.author}
-                            </span>
-                            {rev.verified && (
-                              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100 flex items-center gap-1">
-                                <Check className="w-3 h-3" /> Đã mua tại Zentro Store
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[11px] text-slate-400">{rev.date}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center text-amber-400 gap-0.5">
-                        {[...Array(rev.rating)].map((_, i) => (
-                          <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
-                        ))}
-                      </div>
-                    </div>
-
-                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed pl-12">
-                      {rev.comment}
-                    </p>
-
-                    <div className="pl-12 flex items-center gap-2 text-[11px] text-slate-400">
-                      <button className="flex items-center gap-1 hover:text-indigo-600 transition-colors cursor-pointer">
-                        <ThumbsUp className="w-3.5 h-3.5" />
-                        <span>Hữu ích ({rev.likes})</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {activeTab === 'reviews' && <ProductReviews key={purchaseProduct?.id || 'unavailable'} productId={purchaseProduct?.id} productName={displayName} isAuthenticated={isAuthenticated} />}
         </div>
       </div>
 

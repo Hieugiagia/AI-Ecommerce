@@ -5,6 +5,7 @@ import { Eye, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { orderService } from '../../services/orderService';
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../services/orderModel';
+import AdminCustomersSection from '../../components/admin/AdminCustomersSection';
 
 const button = 'rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold disabled:opacity-50';
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
@@ -46,6 +47,7 @@ function OrderDetail({ entry }) {
     <div className="rounded-2xl border border-slate-200 p-4 text-sm space-y-2">
       <p>{PAYMENT_METHODS[order.paymentMethod] || 'Chưa có phương thức thanh toán'} · <strong>{PAYMENT_STATUSES[order.paymentStatus] || 'Chưa có thông tin'}</strong></p>
       <div className="flex justify-between"><span>Tiền hàng</span><span>{money(order.subtotal)}</span></div>
+      {order.discountAmount > 0 && <div className="flex justify-between text-emerald-700"><span>Giảm giá{order.voucherCode ? ` (${order.voucherCode})` : ''}</span><span>-{money(order.discountAmount)}</span></div>}
       <div className="flex justify-between"><span>Phí giao hàng</span><span>{money(order.shippingFee)}</span></div>
       <div className="flex justify-between border-t pt-2 font-bold"><span>Tổng tiền</span><span>{money(order.total)}</span></div>
     </div>
@@ -169,11 +171,11 @@ function AdminOrders({ authorized }) {
   }
 
   if (!authorized) return <p role="alert" className="rounded-xl bg-rose-50 p-6 text-rose-700">Bạn không có quyền quản lý đơn hàng.</p>;
-  if (customersTab) return <section className="rounded-3xl border bg-white p-6 space-y-4"><h1 className="text-xl font-bold">Khách hàng &amp; Hội viên</h1><p className="text-sm text-slate-500">Chức năng quản lý khách hàng riêng đang được hoàn thiện. Thông tin tài khoản và người nhận hiện có trong chi tiết từng đơn hàng.</p><button className={button} onClick={() => setParams({})}>Xem đơn hàng</button></section>;
+  if (customersTab) return <AdminCustomersSection onViewOrders={() => setParams({})} />;
 
   return <div className="space-y-6">
     <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-6">
-      <div><h1 className="text-2xl font-bold">Quản lý đơn hàng</h1><p className="mt-1 text-sm text-slate-500">Xác nhận, đóng gói, giao hàng và đối soát thanh toán COD / MoMo.</p></div>
+      <div><h1 className="text-2xl font-bold">Quản lý đơn hàng</h1><p className="mt-1 text-sm text-slate-500">Xác nhận, đóng gói, giao hàng và đối soát thanh toán COD / VietQR (PayOS) / MoMo.</p></div>
       <button disabled={busy} className={button} onClick={() => setRefresh((value) => value + 1)}>Tải lại</button>
     </header>
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
@@ -195,7 +197,7 @@ function AdminOrders({ authorized }) {
       <form onSubmit={confirmTransition} className="space-y-5">
         <p className="break-all text-sm font-semibold">{transition.entry.order.orderCode}</p><p className="text-sm">{ORDER_STATUSES[transition.expectedStatus]} → <strong>{ORDER_STATUSES[transition.status]}</strong></p>
         {transition.status === 'DELIVERED' && transition.entry.order.paymentMethod === 'COD' && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-3"><p className="text-sm font-semibold">Số tiền COD cần thu: {money(transition.entry.order.total)}</p><label className="flex items-start gap-3 text-sm"><input type="checkbox" required disabled={busy || blocked} checked={codCollected} onChange={(event) => setCodCollected(event.target.checked)} className="mt-1" /><span>Tôi xác nhận đã giao hàng thành công và thu đủ tiền COD. Thanh toán sẽ được ghi nhận là đã thanh toán.</span></label></div>}
-        {transition.status === 'DELIVERED' && transition.entry.order.paymentMethod === 'MOMO' && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Đơn đã thanh toán trước qua MoMo ({money(transition.entry.order.total)}). Không thu thêm tiền COD khi giao hàng.</div>}
+        {transition.status === 'DELIVERED' && (transition.entry.order.paymentMethod === 'MOMO' || transition.entry.order.paymentMethod === 'PAYOS') && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Đơn đã thanh toán trực tuyến qua {PAYMENT_METHODS[transition.entry.order.paymentMethod]} ({money(transition.entry.order.total)}). Không thu thêm tiền COD khi giao hàng.</div>}
         {transitionError && <p role="alert" className="text-sm text-rose-700">{transitionError}</p>}
         {blocked && <p className="text-sm text-slate-500">Dữ liệu đã được yêu cầu tải lại. Đóng hộp thoại để xem trạng thái mới trước khi thao tác tiếp.</p>}
         <div className="flex justify-end gap-3"><button type="button" disabled={busy} className={button} onClick={() => setTransition(null)}>Đóng</button><button type="submit" disabled={busy || blocked || (transition.status === 'DELIVERED' && transition.entry.order.paymentMethod === 'COD' && !codCollected)} className={`${button} bg-indigo-600 text-white`}>{busy ? 'Đang cập nhật...' : 'Xác nhận'}</button></div>

@@ -8,4 +8,7 @@ import java.util.List;
 public interface CategoryService {
     List<Category> getAllCategories();
     Category createCategory(CategoryRequest request);
+    Category updateCategory(Long id, CategoryRequest request);
+    Category updateCategoryActive(Long id, boolean active);
+    void deleteCategory(Long id);
 }

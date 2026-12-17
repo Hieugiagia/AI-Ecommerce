@@ -1,5 +1,11 @@
 import { apiRequest } from './api';
-import { normalizePaymentMethods, normalizePayment, momoPayUrl } from './paymentModel';
+import {
+  normalizePaymentMethods,
+  normalizePayment,
+  normalizePayosPayment,
+  momoPayUrl,
+  payosCheckoutUrl,
+} from './paymentModel';
 
 async function request(path, options = {}) {
   const controller = new AbortController();
@@ -26,6 +32,20 @@ export const paymentService = {
   },
   async cancel(orderCode) {
     return normalizePayment(await request('/payments/momo/' + encodeURIComponent(orderCode) + '/cancel', { method: 'POST' }), orderCode);
+  },
+  async payosStatus(orderCode) {
+    return normalizePayosPayment(await request('/payments/payos/' + encodeURIComponent(orderCode)), orderCode);
+  },
+  async payosStart(orderCode) {
+    const data = await request('/payments/payos/' + encodeURIComponent(orderCode), { method: 'POST' });
+    const payment = normalizePayosPayment(data, orderCode);
+    return { ...payment, checkoutUrl: payment.status === 'PENDING' ? payosCheckoutUrl(data.checkoutUrl) : null };
+  },
+  async payosRefresh(orderCode) {
+    return normalizePayosPayment(await request('/payments/payos/' + encodeURIComponent(orderCode) + '/refresh', { method: 'POST' }), orderCode);
+  },
+  async payosCancel(orderCode) {
+    return normalizePayosPayment(await request('/payments/payos/' + encodeURIComponent(orderCode) + '/cancel', { method: 'POST' }), orderCode);
   },
 };
 export default paymentService;

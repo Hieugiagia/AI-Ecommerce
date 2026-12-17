@@ -32,7 +32,7 @@ export function salesOverview(entries) {
     ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED'].includes(order.status)
       && order.paymentMethod === 'COD' && order.paymentStatus === 'PENDING');
   const merchandiseValue = order => {
-    if (order.subtotal != null) return order.subtotal;
+    if (order.subtotal != null) return Math.max(0, order.subtotal - (order.discountAmount || 0));
     if (order.total != null && order.shippingFee != null) return Math.max(0, order.total - order.shippingFee);
     return null;
   };

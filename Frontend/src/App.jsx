@@ -16,13 +16,14 @@ import ProductDetailPage from './pages/ProductDetailPage';
 import CartPage from './pages/CartPage';
 import CheckoutPage from './pages/CheckoutPage';
 import MomoPaymentPage from './pages/MomoPaymentPage';
+import PayosPaymentPage from './pages/PayosPaymentPage';
 import OrdersPage from './pages/OrdersPage';
 import ProfilePage from './pages/ProfilePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
-import TradeInPage from './pages/TradeInPage';
+import TradeInPage from './pages/TradeInRequestPage';
 import PromotionsPage from './pages/PromotionsPage';
 
 // Admin Pages
@@ -30,6 +31,8 @@ import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import AdminProductsPage from './pages/admin/AdminProductsPage';
 import AdminOrdersPage from './pages/admin/AdminOrdersPage';
 import AdminCategoriesPage from './pages/admin/AdminCategoriesPage';
+import AdminTradeInPage from './pages/admin/AdminTradeInPage';
+import AdminVouchersPage from './pages/admin/AdminVouchersPage';
 
 // Customer Layout với Navbar, Footer và Floating AI Widget riêng
 function CustomerLayout({ isAiOpen, setIsAiOpen }) {
@@ -73,6 +76,7 @@ export default function App() {
               <Route path="/cart" element={<CartPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/payments/momo" element={<MomoPaymentPage />} />
+              <Route path="/payments/payos" element={<PayosPaymentPage />} />
               <Route path="/orders" element={<OrdersPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/login" element={<LoginPage />} />
@@ -95,6 +99,8 @@ export default function App() {
               <Route path="products" element={<AdminProductsPage />} />
               <Route path="orders" element={<AdminOrdersPage />} />
               <Route path="categories" element={<AdminCategoriesPage />} />
+              <Route path="trade-ins" element={<AdminTradeInPage />} />
+              <Route path="vouchers" element={<AdminVouchersPage />} />
             </Route>
 
             {/* Redirect alias /dashboard -> /admin/dashboard */}

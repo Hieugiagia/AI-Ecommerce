@@ -10,7 +10,13 @@ export const PAYMENT_STATUSES = {
   PENDING: 'Chờ thanh toán', SUCCESS: 'Đã thanh toán',
   FAILED: 'Thất bại', REFUNDED: 'Đã hoàn tiền', CANCELLED: 'Đã hủy',
 };
-export const PAYMENT_METHODS = { COD: 'Thanh toán khi nhận hàng (COD)', VNPAY: 'VNPay', MOMO: 'MoMo', BANK_TRANSFER: 'Chuyển khoản' };
+export const PAYMENT_METHODS = {
+  COD: 'Thanh toán khi nhận hàng (COD)',
+  VNPAY: 'VNPay',
+  MOMO: 'MoMo',
+  PAYOS: 'Chuyển khoản VietQR (PayOS)',
+  BANK_TRANSFER: 'Chuyển khoản',
+};
 
 function amount(value, nullable = false) {
   if (nullable && value == null) return null;
@@ -30,6 +36,8 @@ export function normalizeOrder(data) {
     total: amount(data.total),
     subtotal: amount(data.subtotal, true),
     shippingFee: amount(data.shippingFee, true),
+    discountAmount: amount(data.discountAmount, true) ?? 0,
+    voucherCode: typeof data.voucherCode === 'string' && data.voucherCode ? data.voucherCode : null,
     canCancel: data.canCancel === true && data.status === 'PENDING'
       && data.paymentMethod === 'COD' && data.paymentStatus === 'PENDING',
     items: data.items.map((item) => {
@@ -75,7 +83,7 @@ export function normalizeAdminOrder(data) {
   const order = normalizeOrder(data.order);
   const next = ADMIN_NEXT_STATUS[order.status];
   const processable = (order.paymentMethod === 'COD' && order.paymentStatus === 'PENDING')
-    || (order.paymentMethod === 'MOMO' && order.paymentStatus === 'SUCCESS');
+    || ((order.paymentMethod === 'MOMO' || order.paymentMethod === 'PAYOS') && order.paymentStatus === 'SUCCESS');
   const allowedNextStatuses = processable
     && next && data.allowedNextStatuses.includes(next) ? [next] : [];
   return { ...data, order, allowedNextStatuses };
@@ -100,12 +108,13 @@ export function adminStatusPayload({ expectedStatus, status, codCollected = fals
   if (!ADMIN_NEXT_STATUS[expectedStatus] || ADMIN_NEXT_STATUS[expectedStatus] !== status) {
     throw new Error('Chỉ được chuyển đơn sang bước tiếp theo.');
   }
-  if (status === 'DELIVERED' && paymentMethod !== 'MOMO' && codCollected !== true) {
+  const prepaidOnline = paymentMethod === 'MOMO' || paymentMethod === 'PAYOS';
+  if (status === 'DELIVERED' && !prepaidOnline && codCollected !== true) {
     throw new Error('Bạn phải xác nhận đã giao hàng và thu đủ tiền COD.');
   }
   if (status !== 'DELIVERED' && codCollected !== false) {
     throw new Error('Chỉ xác nhận thu tiền khi hoàn tất giao hàng.');
   }
-  if (paymentMethod === 'MOMO' && codCollected !== false) throw new Error('Đơn MoMo không thu thêm COD.');
+  if (prepaidOnline && codCollected !== false) throw new Error('Đơn đã thanh toán trực tuyến không thu thêm COD.');
   return { expectedStatus, status, codCollected };
 }

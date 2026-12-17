@@ -58,7 +58,15 @@ export default function AdminProductsPage() {
       setLoading(true);
       setError('');
       try {
-        const data = await productService.getAdminProducts({ q: query, category, status, sort, page, limit });
+        const data = await productService.getAdminProducts({
+          q: query,
+          category,
+          status,
+          sort,
+          page,
+          limit,
+          maxStock: lowStock ? 15 : undefined,
+        });
         if (!active) return;
         const lastPage = Math.max(1, Math.ceil(data.total / limit));
         if (page > lastPage) { setPage(lastPage); return; }
@@ -71,7 +79,7 @@ export default function AdminProductsPage() {
       }
     }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [query, category, status, sort, page, refresh]);
+  }, [query, category, status, sort, page, lowStock, refresh]);
 
   async function openEdit(id) {
     if (operation.current) return;
@@ -126,7 +134,7 @@ export default function AdminProductsPage() {
     setPage(1);
     setLoading(true);
   }
-  const visible = lowStock ? products.filter((product) => product.stock <= 15) : products;
+  const visible = products;
   const activeCategories = categories.filter((item) => item.isActive);
 
   return (
@@ -144,7 +152,7 @@ export default function AdminProductsPage() {
           <select aria-label="Trạng thái" className={fieldClass} value={status} onChange={(e) => updateFilter(setStatus, e.target.value)}><option value="all">Tất cả trạng thái</option>{Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
           <select aria-label="Sắp xếp" className={fieldClass} value={sort} onChange={(e) => updateFilter(setSort, e.target.value)}><option value="newest">Mới nhất</option><option value="price-asc">Giá tăng dần</option><option value="price-desc">Giá giảm dần</option></select>
         </div>
-        {lowStock && <p className="bg-amber-50 p-3 rounded-xl text-sm">Đang lọc tồn kho ≤ 15 trong trang hiện tại. <button className="underline" onClick={() => setSearchParams({})}>Xem tất cả</button></p>}
+        {lowStock && <p className="bg-amber-50 p-3 rounded-xl text-sm">Đang lọc tất cả sản phẩm có tồn kho ≤ 15 trên hệ thống. <button className="underline" onClick={() => { setPage(1); setSearchParams({}); }}>Xem tất cả</button></p>}
         {error && <p role="alert" className="text-rose-700">{error} <button className="underline" onClick={() => { setLoading(true); setRefresh((v) => v + 1); }}>Thử lại</button></p>}
         {loading ? <p role="status">Đang tải sản phẩm…</p> : !error && <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-slate-500">{['ID / Sản phẩm', 'Danh mục', 'Giá bán', 'Tồn kho', 'Trạng thái', 'Thao tác'].map((label) => <th className="py-3 px-2" key={label}>{label}</th>)}</tr></thead><tbody>{visible.map((product) => <tr key={product.id} className="border-b border-slate-100">
           <td className="py-4 px-2"><span className="text-slate-400">#{product.id}</span> <span className="font-semibold">{product.name}</span></td>

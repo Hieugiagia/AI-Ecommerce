@@ -14,32 +14,10 @@ export const notificationService = {
    * GET /notifications
    */
   async getNotifications() {
-    try {
-      const data = await apiRequest('/notifications', { method: 'GET' });
-      if (Array.isArray(data)) return data;
-      if (data && Array.isArray(data.notifications)) return data.notifications;
-      return [];
-    } catch {
-      // Dữ liệu mẫu ban đầu để hiển thị demo khi backend chưa bật
-      return [
-        {
-          id: 'notif_1',
-          title: 'Chào mừng thành viên mới!',
-          message: 'Chào mừng bạn đến với Zentro Store. Tặng bạn mã WELCOME50K giảm 50k cho đơn đầu tiên.',
-          isRead: false,
-          createdAt: new Date(Date.now() - 3600000).toISOString(),
-          type: 'promotion',
-        },
-        {
-          id: 'notif_2',
-          title: 'Ưu đãi Siêu Sale AI Tech',
-          message: 'Giảm đến 30% cho các dòng laptop và phụ kiện công nghệ tuần này.',
-          isRead: true,
-          createdAt: new Date(Date.now() - 86400000).toISOString(),
-          type: 'system',
-        },
-      ];
-    }
+    const data = await apiRequest('/notifications', { method: 'GET' });
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.notifications)) return data.notifications;
+    throw new Error('Dữ liệu thông báo không hợp lệ.');
   },
 
   /**

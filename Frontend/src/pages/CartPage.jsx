@@ -11,12 +11,14 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import VoucherBox from '../components/VoucherBox';
 
 export default function CartPage() {
   const {
     cart, cartLoading, cartBusy, cartError, canCheckout, reloadCart, pendingCheckout,
     subtotal,
     discountAmount,
+    appliedVoucher,
     shippingFee,
     total,
     updateQuantity,
@@ -229,6 +231,8 @@ export default function CartPage() {
               Tóm tắt đơn hàng
             </h2>
 
+            <VoucherBox disabled={cartBusy} />
+
             {/* Chi tiết tính tiền */}
             <div className="space-y-3 pt-4 border-t border-slate-100 text-xs sm:text-sm">
               <div className="flex justify-between text-slate-600">
@@ -238,7 +242,7 @@ export default function CartPage() {
 
               {discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600 font-semibold">
-                  <span>Giảm giá voucher</span>
+                  <span>Giảm giá voucher{appliedVoucher?.code ? ` (${appliedVoucher.code})` : ''}</span>
                   <span>-{formatVND(discountAmount)}</span>
                 </div>
               )}

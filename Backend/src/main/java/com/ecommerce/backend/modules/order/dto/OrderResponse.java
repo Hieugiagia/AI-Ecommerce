@@ -15,6 +15,8 @@ public record OrderResponse(
         LocalDateTime createdAt,
         BigDecimal subtotal,
         BigDecimal shippingFee,
+        BigDecimal discountAmount,
+        String voucherCode,
         BigDecimal total,
         String receiverName,
         String receiverPhone,

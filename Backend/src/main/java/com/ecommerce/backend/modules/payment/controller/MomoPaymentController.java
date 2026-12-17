@@ -1,6 +1,7 @@
 package com.ecommerce.backend.modules.payment.controller;
 
 import com.ecommerce.backend.modules.payment.service.MomoPaymentService;
+import com.ecommerce.backend.modules.payment.service.PayosPaymentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,6 +17,7 @@ import java.util.Map;
 public class MomoPaymentController {
 
     private final MomoPaymentService momo;
+    private final PayosPaymentService payos;
 
     @GetMapping("/methods")
     public Map<String, Object> methods() {
@@ -31,6 +33,13 @@ public class MomoPaymentController {
                                 "enabled", momo.isReady(),
                                 "environment", "sandbox",
                                 "maxAmount", momo.maxAmount()
+                        ),
+                        Map.of(
+                                "code", "PAYOS",
+                                "enabled", payos.isReady(),
+                                "environment", "live",
+                                "minAmount", payos.minAmount(),
+                                "maxAmount", payos.maxAmount()
                         )
                 )
         );

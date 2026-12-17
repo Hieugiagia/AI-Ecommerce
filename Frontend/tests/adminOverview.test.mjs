@@ -94,3 +94,11 @@ test('paid MoMo orders count toward completed revenue while pending MoMo stays o
     snapshotOrder({ paymentMethod: 'COD', paymentStatus: 'SUCCESS', total: 1030000 }),
   ]), 1030000);
 });
+
+test('sales revenue deducts voucher discount from completed merchandise value', () => {
+  const summary = salesOverview([
+    snapshotOrder({ subtotal: 1000000, discountAmount: 150000, shippingFee: 0, total: 850000 }),
+  ]);
+  assert.equal(summary.revenue, 850000);
+  assert.equal(summary.averageOrder, 850000);
+});

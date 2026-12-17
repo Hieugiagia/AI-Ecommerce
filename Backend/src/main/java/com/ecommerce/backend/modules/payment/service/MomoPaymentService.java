@@ -9,6 +9,7 @@ import com.ecommerce.backend.modules.payment.entity.PaymentStatus;
 import com.ecommerce.backend.modules.payment.repository.PaymentRepository;
 import com.ecommerce.backend.modules.product.entity.ProductStatus;
 import com.ecommerce.backend.modules.product.repository.ProductRepository;
+import com.ecommerce.backend.modules.promotion.service.VoucherService;
 import com.ecommerce.backend.modules.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -61,6 +62,7 @@ public class MomoPaymentService {
     private final PaymentRepository payments;
     private final ProductRepository products;
     private final UserRepository users;
+    private final VoucherService voucherService;
     private final PlatformTransactionManager transactionManager;
 
     private final RestClient client = createClient();
@@ -570,6 +572,7 @@ public class MomoPaymentService {
 
         orders.saveAndFlush(locked.order());
         payments.saveAndFlush(locked.payment());
+        voucherService.releaseForCancelledOrder(locked.order().getVoucherCode());
     }
 
     private Locked owned(String email, String orderCode) {

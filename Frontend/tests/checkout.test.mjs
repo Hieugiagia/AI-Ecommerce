@@ -10,6 +10,16 @@ const response = {
   subtotal: '500000.00', shippingFee: '0.00', total: '500000.00',
   items: [{ productId: 4, productName: 'Test phone', quantity: 1, priceAtPurchase: '500000.00', subtotal: '500000.00' }],
 };
+test('checkout retry retains a validated voucher with the original key', () => {
+  const store = storage();
+  const payload = checkoutPayload(key, 450000, shipping, 'COD', ' giam50k ');
+  assert.equal(payload.voucherCode, 'GIAM50K');
+  saveCheckoutAttempt(store, 'A', payload);
+  assert.deepEqual(readCheckoutAttempt(store, 'A'), payload);
+  assert.throws(() => checkoutPayload(key, 1, shipping, 'COD', 'bad code!'));
+  assert.equal(normalizeCheckout({ ...response, total: 450000, discountAmount: 50000 }).total, 450000);
+  assert.throws(() => normalizeCheckout({ ...response, total: 450000, discountAmount: 600000 }));
+});
 function storage() {
   const values = new Map();
   return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };

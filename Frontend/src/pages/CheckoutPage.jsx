@@ -16,11 +16,12 @@ import LocationFields from '../components/LocationFields';
 import { shippingFromAddress } from '../services/addressModel';
 import { checkoutPayload, checkoutRejected } from '../services/checkoutModel';
 import PaymentMethods from '../components/PaymentMethods';
+import VoucherBox from '../components/VoucherBox';
 
 export default function CheckoutPage() {
   const {
-    cart, subtotal, shippingFee, total, cartLoading, cartBusy, cartError, canCheckout,
-    reloadCart, pendingCheckout, beginCheckout, finishCheckout,
+    cart, subtotal, discountAmount, appliedVoucher, shippingFee, total, cartLoading, cartBusy, cartError, canCheckout,
+    reloadCart, pendingCheckout, beginCheckout, finishCheckout, removeVoucher,
   } = useCart();
   const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -99,11 +100,16 @@ export default function CheckoutPage() {
       const confirmed = await orderService.checkout(payload);
       if (!mounted.current) return;
       finishCheckout();
+      removeVoucher();
       // The backend has already cleared the cart transactionally.
       // Only GET it again; a separate DELETE could remove newly added items.
       await reloadCart();
       if (confirmed.paymentMethod === 'MOMO') {
         navigate('/payments/momo?orderCode=' + encodeURIComponent(confirmed.orderCode) + '&autoStart=1');
+        return;
+      }
+      if (confirmed.paymentMethod === 'PAYOS') {
+        navigate('/payments/payos?orderCode=' + encodeURIComponent(confirmed.orderCode) + '&autoStart=1');
         return;
       }
       setReceipt(confirmed);
@@ -126,7 +132,7 @@ export default function CheckoutPage() {
     event.preventDefault();
     if (submitting.current || !canCheckout) return;
     try {
-      const payload = checkoutPayload(crypto.randomUUID(), total, formData, paymentMethod);
+      const payload = checkoutPayload(crypto.randomUUID(), total, formData, paymentMethod, appliedVoucher?.code || '');
       const attempt = beginCheckout(payload);
       if (!attempt.success) { setOrderError(attempt.error); return; }
       void submitCheckout(attempt.payload);
@@ -140,11 +146,13 @@ export default function CheckoutPage() {
       <CheckCircle2 className="w-14 h-14 text-emerald-600" />
       <h1 className="text-2xl font-bold">Đặt hàng thành công</h1>
       <p>Mã đơn hàng: <strong className="break-all">{receipt.orderCode}</strong></p>
-      <p className="text-sm text-slate-600">{receipt.paymentMethod === 'MOMO' ? 'Đơn đã được tạo và đang chờ thanh toán MoMo.' : 'Đơn đã được ghi nhận. Bạn thanh toán khi nhận hàng (COD).'}</p>
+      <p className="text-sm text-slate-600">{receipt.paymentMethod === 'MOMO' ? 'Đơn đã được tạo và đang chờ thanh toán MoMo.' : receipt.paymentMethod === 'PAYOS' ? 'Đơn đã được tạo và đang chờ thanh toán VietQR (PayOS).' : 'Đơn đã được ghi nhận. Bạn thanh toán khi nhận hàng (COD).'}</p>
       {receipt.paymentMethod === 'MOMO' && <Link to={'/payments/momo?orderCode=' + encodeURIComponent(receipt.orderCode)} className="inline-block rounded-xl bg-orange-700 px-5 py-3 font-semibold text-white">Tiếp tục thanh toán MoMo</Link>}
+      {receipt.paymentMethod === 'PAYOS' && <Link to={'/payments/payos?orderCode=' + encodeURIComponent(receipt.orderCode)} className="inline-block rounded-xl bg-emerald-600 px-5 py-3 font-semibold text-white">Tiếp tục thanh toán VietQR (PayOS)</Link>}
       <div className="rounded-3xl border border-slate-200 bg-white p-6 space-y-4">
         {receipt.items.map((item) => <div key={item.productId} className="flex justify-between gap-4 text-sm"><span>{item.productName} × {item.quantity}</span><strong>{formatVND(item.subtotal)}</strong></div>)}
         <div className="flex justify-between border-t pt-4"><span>Tiền hàng</span><span>{formatVND(receipt.subtotal)}</span></div>
+        {receipt.discountAmount > 0 && <div className="flex justify-between text-emerald-700"><span>Giảm giá{receipt.voucherCode ? ` (${receipt.voucherCode})` : ''}</span><span>-{formatVND(receipt.discountAmount)}</span></div>}
         <div className="flex justify-between"><span>Phí giao hàng</span><span>{formatVND(receipt.shippingFee)}</span></div>
         <div className="flex justify-between font-bold text-lg"><span>Tổng thanh toán</span><span>{formatVND(receipt.total)}</span></div>
       </div>
@@ -158,6 +166,7 @@ export default function CheckoutPage() {
       <h1 className="text-2xl font-bold">Kiểm tra kết quả đặt hàng</h1>
       <p>Yêu cầu trước đang chờ xác nhận kết quả. Dùng nút bên dưới để nhận kết quả của cùng lần đặt hàng.</p>
       <p className="text-sm text-slate-600">Người nhận: {pendingCheckout.shippingInfo.fullName} · {pendingCheckout.shippingInfo.phone}</p>
+      {pendingCheckout.voucherCode && <p className="text-sm text-emerald-700">Mã giảm giá đã áp dụng: <strong className="font-mono">{pendingCheckout.voucherCode}</strong></p>}
       <p className="font-semibold">Tổng tiền đã xác nhận: {formatVND(pendingCheckout.expectedTotal)}</p>
       {orderError && <p role="alert" className="text-rose-700">{orderError}</p>}
       <button disabled={placingOrder} onClick={() => submitCheckout(pendingCheckout)} className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white disabled:opacity-50">{placingOrder ? 'Đang xác nhận...' : 'Kiểm tra và nhận kết quả'}</button>
@@ -313,12 +322,21 @@ export default function CheckoutPage() {
               ))}
             </div>
 
+            <VoucherBox disabled={placingOrder || cartBusy} />
+
             {/* Bảng giá */}
             <div className="space-y-2.5 pt-4 border-t border-slate-100 text-xs sm:text-sm">
               <div className="flex justify-between text-slate-600">
                 <span>Tạm tính</span>
                 <span className="font-semibold text-slate-900">{formatVND(subtotal)}</span>
               </div>
+
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-emerald-600 font-semibold">
+                  <span>Giảm giá{appliedVoucher?.code ? ` (${appliedVoucher.code})` : ''}</span>
+                  <span>-{formatVND(discountAmount)}</span>
+                </div>
+              )}
 
               <div className="flex justify-between text-slate-600">
                 <span>Phí vận chuyển</span>
@@ -337,7 +355,7 @@ export default function CheckoutPage() {
               disabled={placingOrder || cartBusy || !canCheckout}
               className="w-full py-4 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-2xl text-sm font-bold shadow-lg shadow-indigo-500/25 transition-all cursor-pointer flex items-center justify-center gap-2"
             >
-              <span>{placingOrder ? 'Đang đặt hàng...' : paymentMethod === 'MOMO' ? 'Đặt hàng & Thanh toán MoMo' : 'Xác nhận đặt hàng'}</span>
+              <span>{placingOrder ? 'Đang đặt hàng...' : paymentMethod === 'MOMO' ? 'Đặt hàng & Thanh toán MoMo' : paymentMethod === 'PAYOS' ? 'Đặt hàng & Thanh toán VietQR (PayOS)' : 'Xác nhận đặt hàng'}</span>
               <ArrowRight className="w-4 h-4" />
             </motion.button>
 

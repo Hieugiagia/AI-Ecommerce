@@ -35,7 +35,6 @@ public class SecurityConfig {
         http
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
-                .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS
@@ -81,7 +80,9 @@ public class SecurityConfig {
                                 "/products/**",
                                 "/categories",
                                 "/categories/**",
-                                "/payments/methods"
+                                "/payments/methods",
+                                "/reviews/product/**",
+                                "/vouchers/active"
                         )
                         .permitAll()
 
@@ -95,7 +96,8 @@ public class SecurityConfig {
                         .hasRole("ADMIN")
                         .requestMatchers(
                                 HttpMethod.POST,
-                                "/payments/momo/ipn"
+                                "/payments/momo/ipn",
+                                "/payments/payos/webhook"
                         )
                         .permitAll()
 

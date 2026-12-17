@@ -1,18 +1,45 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bell, CheckCheck, Clock, Sparkles } from 'lucide-react';
 import { notificationService } from '../services/notificationService';
+import { useAuth } from '../context/AuthContext';
+
+function notificationTarget(item) {
+  const text = `${item?.title || ''} ${item?.message || ''}`;
+  const orderMatch = text.match(/\b(ORD-[A-Z0-9]+)\b/);
+  if (orderMatch) return `/orders?orderCode=${encodeURIComponent(orderMatch[1])}`;
+  if (/thu cũ/i.test(text)) return '/profile?tab=trade-in';
+  return null;
+}
 
 export default function NotificationDropdown({ iconClassName = 'w-5 h-5 text-slate-700' }) {
+  const { user, isAuthenticated } = useAuth();
+  return <NotificationSession key={isAuthenticated ? String(user?.id || user?.email) : 'guest'} iconClassName={iconClassName} isAuthenticated={isAuthenticated} />;
+}
+
+function NotificationSession({ iconClassName, isAuthenticated }) {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const dropdownRef = useRef(null);
+  const navigate = useNavigate();
 
-  // Lấy danh sách thông báo khi mount
+  // Lấy danh sách thông báo khi mount & làm mới định kỳ 45 giây khi tab đang mở
   useEffect(() => {
-    fetchNotifications();
-  }, []);
+    if (!isAuthenticated) return undefined;
+    let active = true;
+    const loadSilent = () => {
+      if (document.visibilityState === 'hidden') return;
+      notificationService.getNotifications()
+        .then((data) => { if (active) setNotifications(data || []); })
+        .catch(() => { /* Bỏ qua lỗi polling ngầm; người dùng mở chuông sẽ thấy lỗi chi tiết */ });
+    };
+    loadSilent();
+    const timer = setInterval(loadSilent, 45000);
+    return () => { active = false; clearInterval(timer); };
+  }, [isAuthenticated]);
 
   // Đóng dropdown khi click ra ngoài
   useEffect(() => {
@@ -28,26 +55,32 @@ export default function NotificationDropdown({ iconClassName = 'w-5 h-5 text-sla
   const fetchNotifications = async () => {
     try {
       setLoading(true);
+      setError('');
       const data = await notificationService.getNotifications();
       setNotifications(data || []);
     } catch (err) {
-      console.error('Lỗi lấy thông báo:', err);
+      setNotifications([]);
+      setError(err.status === 404 ? 'Chức năng thông báo chưa được triển khai.' : 'Không tải được thông báo. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleMarkAsRead = async (id) => {
-    try {
-      await notificationService.markAsRead(id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-      );
-    } catch {
-      // Cập nhật UI ngay cả khi backend offline
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-      );
+  const handleNotificationClick = async (item) => {
+    if (!item.isRead) {
+      try {
+        await notificationService.markAsRead(item.id);
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n))
+        );
+      } catch {
+        setError('Không thể đánh dấu đã đọc. Vui lòng thử lại.');
+      }
+    }
+    const target = notificationTarget(item);
+    if (target) {
+      setIsOpen(false);
+      navigate(target);
     }
   };
 
@@ -56,7 +89,7 @@ export default function NotificationDropdown({ iconClassName = 'w-5 h-5 text-sla
       await notificationService.markAllAsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     } catch {
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setError('Không thể đánh dấu đã đọc. Vui lòng thử lại.');
     }
   };
 
@@ -66,7 +99,10 @@ export default function NotificationDropdown({ iconClassName = 'w-5 h-5 text-sla
     <div className="relative" ref={dropdownRef}>
       {/* Nút bấm Chuông thông báo */}
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => {
+          if (!isOpen && isAuthenticated) void fetchNotifications();
+          setIsOpen(!isOpen);
+        }}
         className="relative p-2 rounded-full hover:bg-slate-100 transition-colors cursor-pointer flex items-center justify-center focus:outline-none"
         title="Thông báo"
         aria-label="Thông báo"
@@ -112,10 +148,14 @@ export default function NotificationDropdown({ iconClassName = 'w-5 h-5 text-sla
 
             {/* List */}
             <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-              {loading ? (
+              {!isAuthenticated ? (
+                <div className="px-4 py-6 text-center text-sm text-slate-500">Đăng nhập để xem thông báo của bạn.</div>
+              ) : loading ? (
                 <div className="py-8 text-center text-xs text-slate-400">
                   Đang tải thông báo...
                 </div>
+              ) : error ? (
+                <div role="alert" className="px-4 py-6 text-center text-sm text-slate-500">{error} <button type="button" className="underline" onClick={fetchNotifications}>Thử lại</button></div>
               ) : notifications.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-400">
                   Không có thông báo nào
@@ -124,7 +164,7 @@ export default function NotificationDropdown({ iconClassName = 'w-5 h-5 text-sla
                 notifications.map((item) => (
                   <div
                     key={item.id}
-                    onClick={() => handleMarkAsRead(item.id)}
+                    onClick={() => handleNotificationClick(item)}
                     className={`p-3.5 hover:bg-slate-50 transition-colors cursor-pointer flex gap-3 ${
                       !item.isRead ? 'bg-indigo-50/30' : ''
                     }`}
