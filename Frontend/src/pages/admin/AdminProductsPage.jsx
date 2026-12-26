@@ -115,17 +115,32 @@ export default function AdminProductsPage() {
     } finally { setBusy(false); operation.current = false; }
   }
 
-  async function remove() {
+  async function remove(archive) {
     if (operation.current) return;
     operation.current = true;
     setBusy(true);
     setDeleteError('');
     try {
-      await productService.deleteProduct(deleting.id);
+      if (archive) {
+        const saved = await productService.updateProduct(deleting.id, { ...deleting, status: 'ARCHIVED' });
+        if (saved?.id !== deleting.id || saved.status !== 'ARCHIVED') {
+          throw new Error('Chưa xác nhận được trạng thái sản phẩm. Hãy tải lại danh sách.');
+        }
+      } else {
+        await productService.deleteProduct(deleting.id);
+      }
       setDeleting(null);
-      setNotice('Đã xóa sản phẩm.');
+      setNotice(archive
+        ? `Đã ngừng kinh doanh sản phẩm #${deleting.id}. Lịch sử đơn hàng vẫn được giữ nguyên.`
+        : 'Đã xóa sản phẩm.');
       setRefresh((value) => value + 1);
-    } catch (err) { setDeleteError(err.message); }
+    } catch (err) {
+      if (!archive && err.status === 409 && err.data?.code === 409) {
+        setDeleting({ ...deleting, blocked: true });
+      } else {
+        setDeleteError(err.message);
+      }
+    }
     finally { setBusy(false); operation.current = false; }
   }
 
@@ -178,7 +193,26 @@ export default function AdminProductsPage() {
         </form>
       </section></div>}
       {importOpen && <CatalogImportDialog kind={importOpen} onClose={() => setImportOpen(false)} onImported={() => { setRefresh(value => value + 1); setNotice("Đã tải lại sản phẩm sau phiên nhập dữ liệu."); }} />}
-      {deleting && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"><section role="dialog" aria-modal="true" aria-labelledby="delete-title" className="w-full max-w-md rounded-3xl bg-white p-6 space-y-4"><h2 id="delete-title" className="text-lg font-bold">Xóa sản phẩm #{deleting.id}?</h2><p className="text-sm">{deleting.name} sẽ bị xóa khỏi hệ thống. Bạn có thể chọn trạng thái ngừng kinh doanh nếu muốn giữ sản phẩm.</p>{deleteError && <p role="alert" className="text-rose-700 text-sm">{deleteError}</p>}<div className="flex justify-end gap-3"><button disabled={busy} className={buttonClass} onClick={() => setDeleting(null)}>Hủy</button><button disabled={busy} className={`${buttonClass} bg-rose-600 text-white`} onClick={remove}>{busy ? 'Đang xóa…' : 'Xóa sản phẩm'}</button></div></section></div>}
+      {deleting && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+        <section role="dialog" aria-modal="true" aria-labelledby="delete-title" className="w-full max-w-md rounded-3xl bg-white p-6 space-y-4">
+          <h2 id="delete-title" className="text-lg font-bold">
+            {deleting.blocked ? `Không thể xóa sản phẩm #${deleting.id}` : `Xóa sản phẩm #${deleting.id}?`}
+          </h2>
+          <p className="font-medium break-words">{deleting.name}</p>
+          {deleting.blocked
+            ? <p role="alert" className="text-sm text-amber-800">Sản phẩm có thể đang được liên kết với đơn hàng, giỏ hàng hoặc đánh giá. Kể cả đơn đã hủy cũng cần giữ thông tin sản phẩm.</p>
+            : <p className="text-sm">Xóa vĩnh viễn sẽ gỡ sản phẩm khỏi hệ thống. Bạn không thể hoàn tác thao tác này.</p>}
+          {deleting.status !== 'ARCHIVED'
+            ? <p className="text-sm text-slate-600">Chọn <strong>Ngừng kinh doanh</strong> để ẩn sản phẩm khỏi cửa hàng và giữ lịch sử đơn hàng. Bạn có thể mở bán lại sau.</p>
+            : <p className="text-sm text-slate-600">Sản phẩm đã ngừng kinh doanh và không còn hiển thị trên cửa hàng.</p>}
+          {deleteError && <p role="alert" className="text-rose-700 text-sm">{deleteError}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button disabled={busy} className={buttonClass} onClick={() => setDeleting(null)}>Đóng</button>
+            {deleting.status !== 'ARCHIVED' && <button disabled={busy} className={`${buttonClass} bg-slate-800 text-white`} onClick={() => remove(true)}>Ngừng kinh doanh</button>}
+            {!deleting.blocked && <button disabled={busy} className={`${buttonClass} bg-rose-600 text-white`} onClick={() => remove(false)}>Xóa sản phẩm</button>}
+          </div>
+        </section>
+      </div>}
     </div>
   );
 }

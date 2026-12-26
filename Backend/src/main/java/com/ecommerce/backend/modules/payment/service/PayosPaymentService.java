@@ -20,8 +20,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -52,7 +50,7 @@ public class PayosPaymentService {
     private final UserRepository users;
     private final VoucherService voucherService;
     private final NotificationService notificationService;
-    private final PlatformTransactionManager transactionManager;
+    private final PaymentTransactions transactions;
 
     private final RestClient client = createClient();
 
@@ -201,6 +199,7 @@ public class PayosPaymentService {
         body.put("description", description);
         body.put("cancelUrl", orderCancelUrl);
         body.put("returnUrl", orderReturnUrl);
+        body.put("expiredAt", Math.toIntExact(java.time.Instant.now().plusSeconds(30 * 60).getEpochSecond()));
         body.put("signature", signature);
 
         Map<String, Object> response = post("/v2/payment-requests", body);
@@ -243,9 +242,17 @@ public class PayosPaymentService {
 
     public Map<String, Object> refresh(String email, String orderCode) {
         Attempt attempt = transaction(() -> snapshot(owned(email, orderCode)));
+        return view(query(attempt));
+    }
 
+    PaymentStatus reconcile(String orderCode) {
+        Attempt attempt = transaction(() -> snapshot(byCode(orderCode)));
+        return query(attempt).status();
+    }
+
+    private Attempt query(Attempt attempt) {
         if (attempt.status() != PaymentStatus.PENDING || !attempt.started() || attempt.payosOrderCode() == null) {
-            return view(attempt);
+            return attempt;
         }
 
         requireCredentials();
@@ -293,7 +300,7 @@ public class PayosPaymentService {
 
         Map<String, Object> data = asMap(response.get("data"));
         validateGatewayData(data, attempt);
-        return applyGatewayStatus(attempt, data);
+        return view(applyGatewayStatus(attempt, data));
     }
 
     public void webhook(Map<String, Object> body) {
@@ -341,12 +348,14 @@ public class PayosPaymentService {
         String reference = stringOrEmpty(data.get("reference"));
 
         transaction(() -> {
-            Payment payment = payments.findByPayosOrderCodeForUpdate(payosOrderCode)
+            // Lock order first, then payment, just like refresh and cancellation.
+            String orderCode = payments.findOrderCodeByPayosCode(payosOrderCode)
                     .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch PayOS."));
-            Order order = orders.findByOrderCodeForUpdate(payment.getOrder().getOrderCode())
-                    .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng."));
+            Locked locked = byCode(orderCode);
+            Payment payment = locked.payment();
+            Order order = locked.order();
 
-            if (payment.getPaymentMethod() != PaymentMethod.PAYOS
+            if (!Objects.equals(payment.getPayosOrderCode(), payosOrderCode)
                     || paidAmount.compareTo(order.getTotalAmount()) != 0
                     || payment.getAmount().compareTo(order.getTotalAmount()) != 0) {
                 throw error(HttpStatus.CONFLICT, "Số tiền webhook PayOS không khớp đơn hàng.");
@@ -364,9 +373,9 @@ public class PayosPaymentService {
         });
     }
 
-    private Map<String, Object> applyGatewayStatus(Attempt attempt, Map<String, Object> data) {
-        String gatewayStatus = stringOrEmpty(data.get("status")).toUpperCase(Locale.ROOT);
-        long amountPaid = optionalLong(data.get("amountPaid"));
+    private Attempt applyGatewayStatus(Attempt attempt, Map<String, Object> data) {
+        String gatewayStatus = requiredString(data, "status").toUpperCase(Locale.ROOT);
+        long amountPaid = longValue(data, "amountPaid");
         long expectedAmount = attempt.amount().longValueExact();
 
         return transaction(() -> {
@@ -379,25 +388,27 @@ public class PayosPaymentService {
             }
 
             if (payment.getStatus() == PaymentStatus.SUCCESS) {
-                return view(snapshot(locked));
+                return snapshot(locked);
             }
 
             if (payment.getStatus() != PaymentStatus.PENDING) {
                 if ("PAID".equals(gatewayStatus)) {
                     throw error(HttpStatus.CONFLICT, "Đơn đã kết thúc nhưng PayOS ghi nhận đã thanh toán. Cần đối soát thủ công.");
                 }
-                return view(snapshot(locked));
+                return snapshot(locked);
             }
 
-            if ("PAID".equals(gatewayStatus) && amountPaid >= expectedAmount) {
+            if ("PAID".equals(gatewayStatus) && amountPaid == expectedAmount) {
                 if (locked.order().getStatus() != OrderStatus.PENDING) {
                     throw error(HttpStatus.CONFLICT, "Trạng thái đơn không phù hợp để ghi nhận thanh toán.");
                 }
                 String reference = extractReference(data, attempt.payosOrderCode());
                 markPaid(locked.order(), payment, reference);
+            } else if (amountPaid != 0 || "PAID".equals(gatewayStatus)) {
+                throw error(HttpStatus.CONFLICT, "Số tiền đã nhận chưa khớp. Cần đối soát thủ công.");
             } else if ("CANCELLED".equals(gatewayStatus) || "EXPIRED".equals(gatewayStatus)) {
-                if (amountPaid > 0) {
-                    throw error(HttpStatus.CONFLICT, "Giao dịch đã nhận tiền một phần. Cần đối soát thủ công.");
+                if (data.get("transactions") instanceof List<?> transfers && !transfers.isEmpty()) {
+                    throw error(HttpStatus.CONFLICT, "Đã có giao dịch chuyển khoản. Cần đối soát thủ công.");
                 }
                 cancelAndRestock(
                         locked,
@@ -406,7 +417,7 @@ public class PayosPaymentService {
                 );
             }
 
-            return view(snapshot(locked));
+            return snapshot(locked);
         });
     }
 
@@ -655,23 +666,9 @@ public class PayosPaymentService {
 
     private long longValue(Map<String, Object> map, String key) {
         try {
-            Object value = map.get(key);
-            if (value instanceof Number num) {
-                return num.longValue();
-            }
             return Long.parseLong(requiredString(map, key));
         } catch (NumberFormatException exception) {
             throw error(HttpStatus.BAD_REQUEST, "Trường số PayOS không hợp lệ: " + key);
-        }
-    }
-
-    private long optionalLong(Object value) {
-        if (value == null) return 0L;
-        if (value instanceof Number num) return num.longValue();
-        try {
-            return Long.parseLong(value.toString());
-        } catch (NumberFormatException exception) {
-            return 0L;
         }
     }
 
@@ -680,7 +677,7 @@ public class PayosPaymentService {
     }
 
     private <T> T transaction(Supplier<T> action) {
-        return new TransactionTemplate(transactionManager).execute(status -> action.get());
+        return transactions.run(action);
     }
 
     private ResponseStatusException error(HttpStatus status, String message) {

@@ -43,6 +43,7 @@ class MomoPaymentServiceTest {
     @Mock private ProductRepository products;
     @Mock private UserRepository users;
     @Mock private VoucherService voucherService;
+    @Mock private com.ecommerce.backend.modules.notification.service.NotificationService notifications;
     @Mock private PlatformTransactionManager transactionManager;
 
     private MomoPaymentService service;
@@ -50,7 +51,8 @@ class MomoPaymentServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        service = new MomoPaymentService(orders, payments, products, users, voucherService, transactionManager);
+        service = new MomoPaymentService(orders, payments, products, users, voucherService, notifications,
+                new PaymentTransactions(transactionManager, org.mockito.Mockito.mock(jakarta.persistence.EntityManager.class)));
         ReflectionTestUtils.setField(service, "enabled", true);
         ReflectionTestUtils.setField(service, "partnerCode", "PARTNER_TEST");
         ReflectionTestUtils.setField(service, "accessKey", "ACCESS_TEST");
@@ -97,6 +99,7 @@ class MomoPaymentServiceTest {
         // Gọi IPN trùng lần 2 không lỗi và không ghi đè
         service.ipn(body);
         assertEquals(PaymentStatus.SUCCESS, payment.getStatus());
+        verify(notifications, times(1)).orderPaid(order, "MoMo");
     }
 
     @Test

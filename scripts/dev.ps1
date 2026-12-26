@@ -62,7 +62,7 @@ function New-BackendStartInfo {
         $path = '//configuration[@name="BackendApplication" and @type="SpringBootApplicationConfigurationType"]/envs/env'
         foreach ($entry in $xml.SelectNodes($path)) {
             $name = $entry.GetAttribute('name')
-            if ($name -match '^(FRONTEND_URL|MAIL_(USERNAME|PASSWORD)|GEMINI_(API_KEY|MODEL)|MOMO_[A-Z_]+|PAYOS_[A-Z_]+)$' -and
+            if ($name -match '^(FRONTEND_URL|MAIL_(USERNAME|PASSWORD)|GEMINI_(API_KEY|MODEL)|MOMO_[A-Z_]+|PAYOS_[A-Z_]+|PAYMENT_RECONCILIATION_ENABLED)$' -and
                 !$info.EnvironmentVariables[$name]) {
                 $info.EnvironmentVariables[$name] = $entry.GetAttribute('value')
             }
@@ -132,6 +132,14 @@ try {
 
     Write-Host "Zentro Store đã sẵn sàng tại $site | API http://localhost:5000/api" -ForegroundColor Green
     if (!$Check) {
+        foreach ($adapter in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+            if ($adapter.OperationalStatus -ne 'Up' -or $adapter.NetworkInterfaceType -ne 'Wireless80211') { continue }
+            foreach ($ip in $adapter.GetIPProperties().UnicastAddresses) {
+                if ($ip.Address.AddressFamily -eq 'InterNetwork') {
+                    Write-Host "Link cùng Wi-Fi: http://$($ip.Address):5173/" -ForegroundColor Cyan
+                }
+            }
+        }
         Write-Host 'Nhấn Ctrl+C để dừng FE và BE. Các dịch vụ Docker vẫn chạy.'
         while (!$be.HasExited -and !$fe.HasExited) { Start-Sleep 1 }
         throw 'FE hoặc BE đã dừng. Kiểm tra log phía trên.'

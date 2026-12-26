@@ -23,7 +23,7 @@ export default function AdminVouchersPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   useEffect(() => {
-    let active = true; setLoading(true); setError('');
+    let active = true;
     apiRequest(`/admin/vouchers?page=${page}`).then(result => {
       if (!Array.isArray(result?.vouchers) || !Number.isInteger(result.totalPages)) throw new Error('Dữ liệu mã giảm giá không hợp lệ.');
       if (active) setData(result);
@@ -31,6 +31,12 @@ export default function AdminVouchersPage() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [page, refresh]);
+  function loadPage(nextPage = page) {
+    setLoading(true);
+    setError('');
+    setPage(nextPage);
+    setRefresh(n => n + 1);
+  }
   function change(event) { setForm(previous => ({ ...previous, [event.target.name]: event.target.value })); }
   async function create(event) {
     event.preventDefault(); if (busy) return;
@@ -41,7 +47,7 @@ export default function AdminVouchersPage() {
     try {
       const result = await apiRequest('/admin/vouchers', { method: 'POST', body: { code, discountAmount, minimumOrder, usageLimit, startsAt: form.startsAt, endsAt: form.endsAt } });
       if (!result || result.code !== code || !Number.isInteger(result.id)) throw new Error('Chưa xác nhận được kết quả. Hãy tải lại danh sách để kiểm tra.');
-      setForm(initial); setPage(1); setRefresh(n => n + 1); setNotice('Đã tạo mã ' + code + '.');
+      setForm(initial); loadPage(1); setNotice('Đã tạo mã ' + code + '.');
     } catch (err) { setError(err.message || 'Chưa tạo được mã. Hãy kiểm tra danh sách trước khi thử lại.'); }
     finally { setBusy(false); }
   }
@@ -50,7 +56,7 @@ export default function AdminVouchersPage() {
     try {
       const result = await apiRequest(`/admin/vouchers/${row.id}/active`, { method: 'PATCH', body: { active: !row.active } });
       if (result?.id !== row.id || result.active !== !row.active) throw new Error('Chưa xác nhận được thay đổi. Hãy tải lại danh sách.');
-      setRefresh(n => n + 1);
+      loadPage();
     } catch (err) { setError(err.message || 'Không cập nhật được mã.'); }
     finally { setBusy(false); }
   }
@@ -60,6 +66,6 @@ export default function AdminVouchersPage() {
       <button disabled={busy} className="rounded-xl bg-orange-700 px-5 py-3 font-semibold text-white disabled:opacity-50 sm:col-span-2">{busy ? 'Đang xử lý...' : 'Tạo mã'}</button>
     </form>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-700">{error}</p>}{notice && <p role="status" className="text-emerald-700">{notice}</p>}
-    <div className="rounded-2xl border bg-white p-6"><h2 className="mb-4 font-bold">Danh sách mã</h2>{loading ? <p>Đang tải...</p> : !data ? <button onClick={() => setRefresh(n => n + 1)} className="underline">Thử lại</button> : <div className="space-y-4">{!data.vouchers.length && <p>Chưa có mã giảm giá.</p>}{data.vouchers.map(row => { const badge = voucherStatus(row); return <article key={row.id} className="flex flex-wrap items-center justify-between gap-4 border-b pb-4"><div><div className="flex flex-wrap items-center gap-2"><strong className="font-mono">{row.code}</strong><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.tone}`}>{badge.label}</span></div><p className="text-sm text-slate-600">Giảm {money(row.discountAmount)} · Đơn từ {money(row.minimumOrder)}</p><p className="text-sm text-slate-500">Đã dùng {row.usedCount}/{row.usageLimit} · {formatDisplayDateTime(row.startsAt)} – {formatDisplayDateTime(row.endsAt)}</p></div><button disabled={busy} onClick={() => toggle(row)} className="rounded-xl border px-4 py-2 disabled:opacity-50">{row.active ? 'Tắt mã' : 'Bật mã'}</button></article>; })}{data.totalPages > 1 && <div className="flex gap-4"><button disabled={page <= 1} onClick={() => setPage(n => n - 1)} className="underline disabled:opacity-40">Trước</button><span>Trang {page}/{data.totalPages}</span><button disabled={page >= data.totalPages} onClick={() => setPage(n => n + 1)} className="underline disabled:opacity-40">Sau</button></div>}</div>}</div>
+    <div className="rounded-2xl border bg-white p-6"><h2 className="mb-4 font-bold">Danh sách mã</h2>{loading ? <p>Đang tải...</p> : !data ? <button onClick={() => loadPage()} className="underline">Thử lại</button> : <div className="space-y-4">{!data.vouchers.length && <p>Chưa có mã giảm giá.</p>}{data.vouchers.map(row => { const badge = voucherStatus(row); return <article key={row.id} className="flex flex-wrap items-center justify-between gap-4 border-b pb-4"><div><div className="flex flex-wrap items-center gap-2"><strong className="font-mono">{row.code}</strong><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.tone}`}>{badge.label}</span></div><p className="text-sm text-slate-600">Giảm {money(row.discountAmount)} · Đơn từ {money(row.minimumOrder)}</p><p className="text-sm text-slate-500">Đã dùng {row.usedCount}/{row.usageLimit} · {formatDisplayDateTime(row.startsAt)} – {formatDisplayDateTime(row.endsAt)}</p></div><button disabled={busy} onClick={() => toggle(row)} className="rounded-xl border px-4 py-2 disabled:opacity-50">{row.active ? 'Tắt mã' : 'Bật mã'}</button></article>; })}{data.totalPages > 1 && <div className="flex gap-4"><button disabled={page <= 1} onClick={() => loadPage(page - 1)} className="underline disabled:opacity-40">Trước</button><span>Trang {page}/{data.totalPages}</span><button disabled={page >= data.totalPages} onClick={() => loadPage(page + 1)} className="underline disabled:opacity-40">Sau</button></div>}</div>}</div>
   </section>;
 }

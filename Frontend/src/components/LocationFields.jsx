@@ -46,7 +46,7 @@ function LocationSelect({ label, name, value, options, onChange, disabled, place
 export default function LocationFields({ province, ward, onChange, disabled=false }) {
   const [data,setData]=useState(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
   useEffect(()=>{
-    let active=true;setError('');
+    let active = true;
     loadDivisions().then(data=>{if(active)setData(data);}).catch(error=>{if(active)setError(error.message);});
     return()=>{active=false;};
   },[retry]);
@@ -60,7 +60,7 @@ export default function LocationFields({ province, ward, onChange, disabled=fals
       disabled={disabled||!selected} placeholder={selected?'Tìm hoặc chọn phường/xã':'Chọn tỉnh/thành trước'}
       onChange={value=>onChange({province,ward:value})}/>
     {!data&&<input className="location-loading-guard" aria-label="Trạng thái tải địa danh" required value="" onChange={()=>{}} onInvalid={event=>event.currentTarget.setCustomValidity('Vui lòng đợi danh sách địa danh tải xong.')} tabIndex={-1}/>}
-    {error&&<p role="alert" className="location-error">{error} <button type="button" onClick={()=>setRetry(n=>n+1)}>Thử lại</button></p>}
+    {error&&<p role="alert" className="location-error">{error} <button type="button" onClick={()=>{ setError(''); setRetry(n => n + 1); }}>Thử lại</button></p>}
     {data&&<small className="location-source">Dữ liệu: <a href={data.source} target="_blank" rel="noreferrer">Địa Chỉ Việt</a> · <a href={data.licenseUrl} target="_blank" rel="noreferrer">CC BY 4.0</a></small>}
   </div>;
 }

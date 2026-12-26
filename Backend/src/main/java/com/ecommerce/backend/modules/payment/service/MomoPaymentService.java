@@ -10,6 +10,7 @@ import com.ecommerce.backend.modules.payment.repository.PaymentRepository;
 import com.ecommerce.backend.modules.product.entity.ProductStatus;
 import com.ecommerce.backend.modules.product.repository.ProductRepository;
 import com.ecommerce.backend.modules.promotion.service.VoucherService;
+import com.ecommerce.backend.modules.notification.service.NotificationService;
 import com.ecommerce.backend.modules.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,8 +20,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -63,7 +62,8 @@ public class MomoPaymentService {
     private final ProductRepository products;
     private final UserRepository users;
     private final VoucherService voucherService;
-    private final PlatformTransactionManager transactionManager;
+    private final NotificationService notifications;
+    private final PaymentTransactions transactions;
 
     private final RestClient client = createClient();
 
@@ -309,9 +309,18 @@ public class MomoPaymentService {
                 snapshot(owned(email, orderCode))
         );
 
+        return view(query(attempt));
+    }
+
+    PaymentStatus reconcile(String orderCode) {
+        Attempt attempt = transaction(() -> snapshot(byCode(orderCode)));
+        return query(attempt).status();
+    }
+
+    private Attempt query(Attempt attempt) {
         if (attempt.status() != PaymentStatus.PENDING
                 || attempt.canCancel()) {
-            return view(attempt);
+            return attempt;
         }
 
         if (partnerCode.isBlank()
@@ -437,7 +446,7 @@ public class MomoPaymentService {
         applyResult(attempt, body);
     }
 
-    private Map<String, Object> applyResult(
+    private Attempt applyResult(
             Attempt attempt,
             Map<String, Object> result
     ) {
@@ -468,7 +477,7 @@ public class MomoPaymentService {
                     );
                 }
 
-                return view(snapshot(locked));
+                return snapshot(locked);
             }
 
             if (payment.getStatus() != PaymentStatus.PENDING) {
@@ -480,7 +489,7 @@ public class MomoPaymentService {
                     );
                 }
 
-                return view(snapshot(locked));
+                return snapshot(locked);
             }
 
             if (locked.order().getStatus() != OrderStatus.PENDING) {
@@ -505,6 +514,7 @@ public class MomoPaymentService {
                 payment.setPaidAt(LocalDateTime.now());
 
                 payments.saveAndFlush(payment);
+                notifications.orderPaid(locked.order(), "MoMo");
             } else if (FINAL_FAILURES.contains(resultCode)) {
                 cancelAndRestock(
                         locked,
@@ -515,7 +525,7 @@ public class MomoPaymentService {
 
             // Trạng thái đang xử lý hoặc chưa xác định:
             // giữ nguyên đơn và khoản thanh toán PENDING.
-            return view(snapshot(locked));
+            return snapshot(locked);
         });
     }
 
@@ -573,6 +583,7 @@ public class MomoPaymentService {
         orders.saveAndFlush(locked.order());
         payments.saveAndFlush(locked.payment());
         voucherService.releaseForCancelledOrder(locked.order().getVoucherCode());
+        notifications.orderStatusChanged(locked.order());
     }
 
     private Locked owned(String email, String orderCode) {
@@ -699,7 +710,7 @@ public class MomoPaymentService {
 
             return JsonParserFactory.getJsonParser().parseMap(json);
         } catch (RuntimeException exception) {
-            log.warn("MoMo API call failed on {}: {}", path, exception.getMessage(), exception);
+            log.warn("MoMo API call failed on {} ({})", path, exception.getClass().getSimpleName());
             throw error(
                     HttpStatus.BAD_GATEWAY,
                     "Chưa nhận được phản hồi hợp lệ từ MoMo. "
@@ -781,8 +792,7 @@ public class MomoPaymentService {
     }
 
     private <T> T transaction(Supplier<T> action) {
-        return new TransactionTemplate(transactionManager)
-                .execute(status -> action.get());
+        return transactions.run(action);
     }
 
     private ResponseStatusException error(

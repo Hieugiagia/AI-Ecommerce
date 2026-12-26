@@ -24,7 +24,7 @@ export default function AddressBook({ user }) {
   const inFlight = useRef(false);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   useEffect(() => {
-    let live = true; setLoading(true); setLoadError('');
+    let live = true;
     addressService.list().then(data => { if (live) { setRows(data); setUncertain(false); } })
       .catch(err => { if (live) setLoadError([404,405].includes(err.status) ? 'Sổ địa chỉ hiện chưa sẵn sàng.' : err.message); })
       .finally(() => { if (live) setLoading(false); });
@@ -47,7 +47,7 @@ export default function AddressBook({ user }) {
       inFlight.current = false; if (active.current) setBusy(false);
     }
   }
-  function refresh() { setForm(null); setDeleting(null); setError(''); setNotice(''); setReload(value=>value+1); }
+  function refresh() { setForm(null); setDeleting(null); setError(''); setNotice(''); setLoading(true); setLoadError(''); setReload(value=>value+1); }
   return <section className="address-book" aria-label="Sổ địa chỉ giao hàng">
     <div className="address-book-heading"><div><h2><MapPin size={21}/>Sổ địa chỉ</h2><p>Lưu địa chỉ nhận hàng để chọn nhanh khi thanh toán.</p></div><button type="button" className="address-primary" disabled={loading || busy || !!loadError || uncertain || !!form} onClick={()=>{setForm(empty(user));setError('');setNotice('');}}><Plus size={16}/>Thêm địa chỉ</button></div>
     {loading && <p role="status">Đang tải sổ địa chỉ…</p>}

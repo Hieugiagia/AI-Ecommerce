@@ -11,6 +11,7 @@ import {
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { orderService } from '../services/orderService';
+import { createRequestId } from '../services/requestId.js';
 import SavedAddressPicker from '../components/SavedAddressPicker';
 import LocationFields from '../components/LocationFields';
 import { shippingFromAddress } from '../services/addressModel';
@@ -132,7 +133,7 @@ export default function CheckoutPage() {
     event.preventDefault();
     if (submitting.current || !canCheckout) return;
     try {
-      const payload = checkoutPayload(crypto.randomUUID(), total, formData, paymentMethod, appliedVoucher?.code || '');
+      const payload = checkoutPayload(createRequestId(), total, formData, paymentMethod, appliedVoucher?.code || '');
       const attempt = beginCheckout(payload);
       if (!attempt.success) { setOrderError(attempt.error); return; }
       void submitCheckout(attempt.payload);

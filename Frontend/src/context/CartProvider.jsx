@@ -1,11 +1,11 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CartContext } from './CartContext';
 import { cartService } from '../services/cartService';
 import { normalizeCart } from '../services/cartModel';
 import { voucherService } from '../services/voucherService';
 import { useAuth } from './AuthContext';
 import { checkoutStorageKey, readCheckoutAttempt, saveCheckoutAttempt } from '../services/checkoutModel';
 
-const CartContext = createContext();
 const emptyCart = () => ({ items: [], itemCount: 0, subtotal: 0 });
 
 export function CartProvider({ children }) {
@@ -182,10 +182,4 @@ function CartSession({ children, authenticated, account }) {
     cartLoading, cartBusy, cartError, canCheckout, pendingCheckout, beginCheckout, finishCheckout,
     addToCart, updateQuantity, removeFromCart, clearCart, reloadCart, applyVoucher, removeVoucher,
   }}>{children}</CartContext.Provider>;
-}
-
-export function useCart() {
-  const context = useContext(CartContext);
-  if (!context) throw new Error('useCart must be used within a CartProvider');
-  return context;
 }

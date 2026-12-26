@@ -1,38 +1,41 @@
-import React, { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { CartProvider } from './context/CartContext';
-import { AuthProvider } from './context/AuthContext';
+import { CartProvider } from './context/CartProvider';
+import { AuthProvider } from './context/AuthProvider';
 import Navbar from './components/navbar';
 import Footer from './components/Footer';
 import AiChatWidget from './components/AiChatWidget';
 import ScrollToTop from './components/ScrollToTop';
 import AdminRoute from './components/AdminRoute';
-import AdminLayout from './layouts/AdminLayout';
+import HomePage from './pages/HomePage';
+
+const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 
 // Customer Pages
-import HomePage from './pages/HomePage';
-import ProductsPage from './pages/ProductsPage';
-import ProductDetailPage from './pages/ProductDetailPage';
-import CartPage from './pages/CartPage';
-import CheckoutPage from './pages/CheckoutPage';
-import MomoPaymentPage from './pages/MomoPaymentPage';
-import PayosPaymentPage from './pages/PayosPaymentPage';
-import OrdersPage from './pages/OrdersPage';
-import ProfilePage from './pages/ProfilePage';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
-import TradeInPage from './pages/TradeInRequestPage';
-import PromotionsPage from './pages/PromotionsPage';
+const WishlistPage = lazy(() => import('./pages/WishlistPage'));
+const ProductsPage = lazy(() => import('./pages/ProductsPage'));
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
+const CartPage = lazy(() => import('./pages/CartPage'));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
+const MomoPaymentPage = lazy(() => import('./pages/MomoPaymentPage'));
+const PayosPaymentPage = lazy(() => import('./pages/PayosPaymentPage'));
+const OrdersPage = lazy(() => import('./pages/OrdersPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const TradeInPage = lazy(() => import('./pages/TradeInRequestPage'));
+const PromotionsPage = lazy(() => import('./pages/PromotionsPage'));
 
 // Admin Pages
-import AdminDashboardPage from './pages/admin/AdminDashboardPage';
-import AdminProductsPage from './pages/admin/AdminProductsPage';
-import AdminOrdersPage from './pages/admin/AdminOrdersPage';
-import AdminCategoriesPage from './pages/admin/AdminCategoriesPage';
-import AdminTradeInPage from './pages/admin/AdminTradeInPage';
-import AdminVouchersPage from './pages/admin/AdminVouchersPage';
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'));
+const AdminProductsPage = lazy(() => import('./pages/admin/AdminProductsPage'));
+const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage'));
+const AdminReconciliationPage = lazy(() => import('./pages/admin/AdminReconciliationPage'));
+const AdminCategoriesPage = lazy(() => import('./pages/admin/AdminCategoriesPage'));
+const AdminTradeInPage = lazy(() => import('./pages/admin/AdminTradeInPage'));
+const AdminVouchersPage = lazy(() => import('./pages/admin/AdminVouchersPage'));
 
 // Customer Layout với Navbar, Footer và Floating AI Widget riêng
 function CustomerLayout({ isAiOpen, setIsAiOpen }) {
@@ -43,7 +46,9 @@ function CustomerLayout({ isAiOpen, setIsAiOpen }) {
       <ScrollToTop />
       {!isAuthPage && <Navbar onOpenAiChat={() => setIsAiOpen(true)} />}
       <main className="flex-1 store-content commerce-theme">
-        <Outlet />
+        <Suspense fallback={<PageLoading />}>
+          <Outlet />
+        </Suspense>
       </main>
       {pathname !== '/login' && pathname !== '/register' && <Footer />}
       {!isAuthPage && <div className="commerce-theme"><AiChatWidget
@@ -54,6 +59,10 @@ function CustomerLayout({ isAiOpen, setIsAiOpen }) {
   );
 }
 
+function PageLoading() {
+  return <p role="status" className="p-12 text-center">Đang tải trang…</p>;
+}
+
 export default function App() {
   const [isAiOpen, setIsAiOpen] = useState(false);
 
@@ -61,6 +70,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <CartProvider>
+          <Suspense fallback={<PageLoading />}>
           <Routes>
             {/* ================= NHÓM TRANG KHÁCH HÀNG (USER) ================= */}
             <Route element={<CustomerLayout isAiOpen={isAiOpen} setIsAiOpen={setIsAiOpen} />}>
@@ -73,6 +83,7 @@ export default function App() {
               <Route path="/promotions" element={<Navigate to="/khuyen-mai" replace />} />
               <Route path="/products/:id" element={<ProductDetailPage />} />
               <Route path="/product/:id" element={<ProductDetailPage />} />
+              <Route path="/wishlist" element={<WishlistPage />} />
               <Route path="/cart" element={<CartPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/payments/momo" element={<MomoPaymentPage />} />
@@ -98,6 +109,7 @@ export default function App() {
               <Route path="dashboard" element={<AdminDashboardPage />} />
               <Route path="products" element={<AdminProductsPage />} />
               <Route path="orders" element={<AdminOrdersPage />} />
+              <Route path="reconciliation" element={<AdminReconciliationPage />} />
               <Route path="categories" element={<AdminCategoriesPage />} />
               <Route path="trade-ins" element={<AdminTradeInPage />} />
               <Route path="vouchers" element={<AdminVouchersPage />} />
@@ -109,6 +121,7 @@ export default function App() {
             {/* 404 Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>

@@ -29,15 +29,7 @@ import { formatDisplayDate } from '../services/dateDisplay';
 import '../styles/product-options.css';
 import { STORE_CONFIG } from '../config/storeConfig';
 
-const WISHLIST_KEY = 'ai_ecommerce_wishlist';
-function readWishlist() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(WISHLIST_KEY) || '[]');
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
-  }
-}
+import { useWishlist } from '../hooks/useWishlist';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
@@ -57,6 +49,16 @@ export default function ProductDetailPage() {
   const [detailState, setDetailState] = useState({ id: null, error: '' });
   const [retry, setRetry] = useState(0);
   const [quantity, setQuantity] = useState(1);
+  const [isAdded, setIsAdded] = useState(false);
+  const { ids: wishlistIds, change, error: wishlistError } = useWishlist();
+
+  function resetOptions() {
+    setOptionsData(null);
+    setSelectedOption(null);
+    setOptionsState({ loading: true, error: '' });
+    setAddError('');
+    setIsAdded(false);
+  }
 
   useEffect(() => {
     let active = true;
@@ -65,6 +67,7 @@ export default function ProductDetailPage() {
         const data = await productService.getProductById(id);
         if (!active) return;
         setProduct(data);
+        resetOptions();
         setRelatedProducts([]);
 
         setActiveImage(data?.image || '');
@@ -94,8 +97,6 @@ export default function ProductDetailPage() {
   useEffect(() => {
     if (!product) return;
     let active = true;
-    setOptionsData(null); setSelectedOption(null);
-    setOptionsState({ loading: true, error: '' }); setAddError(''); setIsAdded(false);
     loadProductOptions(product).then(data => {
       if (!active) return;
       setOptionsData(data); setOptionsForSlug(product.slug);
@@ -111,8 +112,6 @@ export default function ProductDetailPage() {
     setActiveImage(option?.image || product.image);
   }
   const [activeTab, setActiveTab] = useState('specs'); // 'specs', 'desc', 'reviews'
-  const [isAdded, setIsAdded] = useState(false);
-  const [wishlistIds, setWishlistIds] = useState(readWishlist);
   const [reviewSummary, setReviewSummary] = useState({ productId: null, total: 0, averageRating: null });
   const tabsSectionRef = useRef(null);
 
@@ -120,7 +119,8 @@ export default function ProductDetailPage() {
   const purchaseProduct = product && optionsForSlug === product.slug && !optionsState.loading && !optionsState.error
     ? (hasOptions ? optionPurchase(selectedOption) : product)
     : null;
-  const activeReviewProductId = purchaseProduct?.id ?? product?.id ?? null;
+  const activeReviewProductId = optionsState.loading || optionsState.error
+    ? null : hasOptions ? selectedOption?.product?.id : product?.id;
 
   useEffect(() => {
     if (!activeReviewProductId) return;
@@ -139,17 +139,6 @@ export default function ProductDetailPage() {
     return () => { active = false; };
   }, [activeReviewProductId]);
 
-  function toggleWishlist() {
-    if (!product?.id) return;
-    setWishlistIds((prev) => {
-      const next = prev.includes(product.id)
-        ? prev.filter((item) => item !== product.id)
-        : [...prev, product.id];
-      try { localStorage.setItem(WISHLIST_KEY, JSON.stringify(next)); } catch { /* ignore storage errors */ }
-      return next;
-    });
-  }
-
   if (detailState.id !== id) {
     return <p role="status" className="p-12 text-center">Đang tải sản phẩm...</p>;
   }
@@ -160,7 +149,8 @@ export default function ProductDetailPage() {
     return <div className="p-12 text-center"><h1 className="text-xl font-bold">Không tìm thấy sản phẩm</h1><p className="mt-2">Sản phẩm không tồn tại hoặc hiện chưa được công khai.</p><Link className="mt-4 inline-block text-indigo-600 underline" to="/products">Xem các sản phẩm khác</Link></div>;
   }
 
-  const isWishlist = wishlistIds.includes(product.id);
+  const wishlistId = hasOptions ? selectedOption?.product?.id : product.id;
+  const isWishlist = wishlistIds.includes(Number(wishlistId));
   const currentReviewSummary = reviewSummary.productId === activeReviewProductId ? reviewSummary : null;
   const currentPrice = hasOptions ? selectedOption?.product?.price ?? selectedOption?.referencePrice ?? product.price : product.price;
   const currentOriginalPrice = hasOptions ? currentPrice : product.originalPrice;
@@ -302,9 +292,11 @@ export default function ProductDetailPage() {
             <div className="absolute top-4 right-4 flex items-center gap-2">
               <button
                 type="button"
-                onClick={toggleWishlist}
+                disabled={!wishlistId || optionsState.loading || !!optionsState.error}
+                aria-pressed={isWishlist}
+                onClick={() => change(wishlistId, !isWishlist)}
                 className="p-2.5 rounded-full bg-white/90 backdrop-blur-xs border border-slate-200 hover:bg-white text-slate-600 hover:text-rose-500 transition-all cursor-pointer shadow-xs"
-                title={isWishlist ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
+                title={!wishlistId ? 'Phiên bản tham khảo' : isWishlist ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
               >
                 <Heart
                   className={`w-5 h-5 ${isWishlist ? 'fill-rose-500 text-rose-500' : ''}`}
@@ -312,6 +304,7 @@ export default function ProductDetailPage() {
               </button>
             </div>
           </div>
+          {wishlistError && <p role="alert" className="text-rose-700">{wishlistError}</p>}
 
           {/* Dải ảnh Thumbnails */}
           {product.gallery && product.gallery.length > 1 && (
@@ -427,7 +420,7 @@ export default function ProductDetailPage() {
 
           <ProductOptions data={optionsData} selected={selectedOption} onSelect={selectOption}
             loading={optionsState.loading} error={optionsState.error}
-            onRetry={() => setOptionsRetry(value => value + 1)}/>
+            onRetry={() => { resetOptions(); setOptionsRetry(value => value + 1); }}/>
           {/* 4. HỘP ƯU ĐÃI THẬT */}
           <div className="border border-indigo-200/80 bg-indigo-50/20 rounded-3xl p-5 space-y-3">
             <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs sm:text-sm uppercase tracking-wide">
@@ -630,7 +623,7 @@ export default function ProductDetailPage() {
             </div>
           )}
 
-          {activeTab === 'reviews' && <ProductReviews key={purchaseProduct?.id || 'unavailable'} productId={purchaseProduct?.id} productName={displayName} isAuthenticated={isAuthenticated} />}
+          {activeTab === 'reviews' && <ProductReviews onSummary={setReviewSummary} key={activeReviewProductId || 'unavailable'} productId={activeReviewProductId} productName={displayName} isAuthenticated={isAuthenticated} />}
         </div>
       </div>
 

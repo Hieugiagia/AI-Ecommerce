@@ -10,6 +10,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.List;
+import java.time.LocalDateTime;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import com.ecommerce.backend.modules.payment.entity.PaymentMethod;
 
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
@@ -27,11 +32,25 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
         """)
     Optional<Payment> findByOrderIdForUpdate(@Param("orderId") Long orderId);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p.order.orderCode from Payment p where p.payosOrderCode = :code")
+    Optional<String> findOrderCodeByPayosCode(@Param("code") Long code);
+
     @Query("""
-        select p
-        from Payment p
-        where p.payosOrderCode = :payosOrderCode
+        select p from Payment p join fetch p.order o
+        where p.status = PENDING and o.status = PENDING
+        and p.paymentMethod in (PAYOS, MOMO)
+        order by p.createdAt, p.id
         """)
-    Optional<Payment> findByPayosOrderCodeForUpdate(@Param("payosOrderCode") Long payosOrderCode);
+    Page<Payment> pendingOnline(Pageable pageable);
+
+    @Query("""
+        select p.order.orderCode from Payment p
+        where p.status = PENDING and p.order.status = PENDING
+        and p.paymentMethod in :methods
+        and coalesce(p.momoStartedAt, p.payosStartedAt) <= :before
+        and (p.reconciliationCheckedAt is null or p.reconciliationCheckedAt <= :before)
+        order by p.reconciliationCheckedAt asc nulls first, p.id
+        """)
+    List<String> dueForReconciliation(@Param("methods") List<PaymentMethod> methods,
+                                     @Param("before") LocalDateTime before, Pageable pageable);
 }

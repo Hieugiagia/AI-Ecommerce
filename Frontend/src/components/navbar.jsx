@@ -14,6 +14,7 @@ const links = [
   ['Tất cả sản phẩm', '/products'], ['Điện thoại', '/products?category=dien-thoai'],
   ['Laptop', '/products?category=laptop'], ['Âm thanh', '/products?category=am-thanh'],
   ['Đồng hồ', '/products?category=dong-ho'], ['Thu cũ đổi mới', '/thu-cu-doi-moi'], ['Khuyến mãi', '/khuyen-mai'],
+  ['Yêu thích', '/wishlist'],
 ];
 export default function Navbar({ onOpenAiChat }) {
   const { cartCount } = useCart();
@@ -28,7 +29,7 @@ export default function Navbar({ onOpenAiChat }) {
     <div className="store-utility"><div className="store-container store-utility-inner"><div className="utility-left"><span><ShieldCheck size={13} /> Công nghệ cho cuộc sống, lựa chọn theo cách của bạn.</span><span><Phone size={12} /> {STORE_CONFIG.hotlineFormatted}</span></div><div className="utility-right"><span>Chào mừng đến Zentro Store</span><Link to="/orders">Tra cứu đơn hàng</Link></div></div></div>
     <div className="store-container store-header-main">
       <BrandLogo variant="modern" showSlogan />
-      <ProductSearch onNavigate={() => setMobileOpen(false)} />
+      <ProductSearch key={location.key} onNavigate={() => setMobileOpen(false)} />
       <div className="store-header-actions">
         <Link to="/cart" className="store-header-action" aria-label={'Giỏ hàng: ' + cartCount + ' sản phẩm'}><ShoppingBag /><span><small>Mua sắm</small>Giỏ hàng</span>{cartCount > 0 && <b className="store-cart-count">{cartCount}</b>}</Link>
         {isAuthenticated && <NotificationDropdown iconClassName="w-5 h-5 text-slate-600" />}
