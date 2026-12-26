@@ -1,13 +1,13 @@
-
-
 server:
-  port: 8080
+  port: 5000 # Hoặc cổng 5000 / 8080 tùy bạn thiết lập
+  servlet:
+    context-path: /api
 
 spring:
   application:
     name: ai-ecommerce-backend
 
-  # 1. K?t n?i PostgreSQL
+  # 1. Kết nối PostgreSQL
   datasource:
     url: jdbc:postgresql://localhost:5432/ecommerce_db
     username: postgres
@@ -22,15 +22,38 @@ spring:
       hibernate:
         format_sql: true
 
-  # 2. K?t n?i Redis Cache
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.starttls.required]": true
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+
+  # 2. Kết nối Redis Cache
   data:
     redis:
       host: localhost
       port: 6379
 
-  # 3. K?t n?i RabbitMQ
+  # 3. Kết nối RabbitMQ
   rabbitmq:
     host: localhost
     port: 5672
     username: guest
     password: guest
+
+# 4. Cấu hình Chuẩn JWT Security (CẦN BỔ SUNG Đoạn NÀY)
+jwt:
+  secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+  expirationMs: 86400000 # Thời gian sống 24 giờ (tính bằng milisec)
+  refreshExpirationMs: 604800000 # Refresh token sống 7 ngày
+
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
