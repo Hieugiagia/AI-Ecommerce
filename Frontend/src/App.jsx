@@ -13,6 +13,7 @@ const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 
 // Customer Pages
 const WishlistPage = lazy(() => import('./pages/WishlistPage'));
+const ComparePage = lazy(() => import('./pages/ComparePage'));
 const ProductsPage = lazy(() => import('./pages/ProductsPage'));
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
 const CartPage = lazy(() => import('./pages/CartPage'));
@@ -33,6 +34,10 @@ const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage')
 const AdminProductsPage = lazy(() => import('./pages/admin/AdminProductsPage'));
 const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage'));
 const AdminReconciliationPage = lazy(() => import('./pages/admin/AdminReconciliationPage'));
+const operations = name => lazy(() => import('./pages/admin/Operations').then(module => ({ default: module[name] })));
+const RevenuePage = operations('RevenuePage');
+const ReviewsPage = operations('ReviewsPage');
+const InventoryPage = operations('InventoryPage');
 const AdminCategoriesPage = lazy(() => import('./pages/admin/AdminCategoriesPage'));
 const AdminTradeInPage = lazy(() => import('./pages/admin/AdminTradeInPage'));
 const AdminVouchersPage = lazy(() => import('./pages/admin/AdminVouchersPage'));
@@ -84,6 +89,7 @@ export default function App() {
               <Route path="/products/:id" element={<ProductDetailPage />} />
               <Route path="/product/:id" element={<ProductDetailPage />} />
               <Route path="/wishlist" element={<WishlistPage />} />
+              <Route path="/compare" element={<ComparePage />} />
               <Route path="/cart" element={<CartPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/payments/momo" element={<MomoPaymentPage />} />
@@ -110,6 +116,9 @@ export default function App() {
               <Route path="products" element={<AdminProductsPage />} />
               <Route path="orders" element={<AdminOrdersPage />} />
               <Route path="reconciliation" element={<AdminReconciliationPage />} />
+              <Route path="revenue" element={<RevenuePage />} />
+              <Route path="reviews" element={<ReviewsPage />} />
+              <Route path="inventory" element={<InventoryPage />} />
               <Route path="categories" element={<AdminCategoriesPage />} />
               <Route path="trade-ins" element={<AdminTradeInPage />} />
               <Route path="vouchers" element={<AdminVouchersPage />} />

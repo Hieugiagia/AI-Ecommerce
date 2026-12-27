@@ -22,6 +22,7 @@ function CartSession({ children, authenticated, account }) {
   const [cartBusy, setCartBusy] = useState(false);
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherBusy, setVoucherBusy] = useState(false);
+  const voucherPending = useRef(false);
   const [voucherError, setVoucherError] = useState('');
   const [pendingCheckout, setPendingCheckout] = useState(() => readCheckoutAttempt(sessionStorage, account));
   const pendingRef = useRef(pendingCheckout);
@@ -52,7 +53,7 @@ function CartSession({ children, authenticated, account }) {
       return { success: false, requiresAuth: true, error: 'Vui lòng đăng nhập để lưu giỏ hàng.' };
     }
     if (pendingRef.current && !allowDuringCheckout) return { success: false, error: 'Đơn hàng đang chờ xác nhận kết quả. Vui lòng mở trang thanh toán.' };
-    if (inFlight.current) return { success: false, error: 'Giỏ hàng đang cập nhật. Vui lòng thử lại.' };
+    if (inFlight.current || voucherPending.current) return { success: false, error: 'Giỏ hàng đang cập nhật. Vui lòng thử lại.' };
     if (loadingRequired && !snapshot) {
       return { success: false, error: 'Chưa tải được giỏ hàng. Vui lòng mở giỏ và thử tải lại.' };
     }
@@ -63,6 +64,10 @@ function CartSession({ children, authenticated, account }) {
       const data = await task();
       if (!mounted.current) return { success: false, error: 'Phiên đăng nhập đã thay đổi.' };
       setSnapshot(data);
+      if (!data.items.length) {
+        setAppliedVoucher(null);
+        setVoucherError('');
+      }
       return { success: true };
     } catch (error) {
       if (mounted.current) setCartError(error.message);
@@ -106,10 +111,10 @@ function CartSession({ children, authenticated, account }) {
 
   const subtotal = snapshot?.subtotal || 0;
   const shippingFee = subtotal >= 500000 || subtotal === 0 ? 0 : 30000;
-  const canCheckout = authenticated && !!snapshot && !cartLoading && !cartBusy && !cartError
+  const voucherMinUnmet = !!appliedVoucher && subtotal < appliedVoucher.minimumOrder;
+  const canCheckout = authenticated && !!snapshot && !cartLoading && !cartBusy && !cartError && !voucherBusy && !voucherMinUnmet
     && !pendingCheckout && cart.length > 0 && cart.every((item) => item.available);
 
-  const voucherMinUnmet = !!appliedVoucher && subtotal > 0 && subtotal < appliedVoucher.minimumOrder;
   const activeVoucher = appliedVoucher && subtotal > 0 && subtotal >= appliedVoucher.minimumOrder
     ? appliedVoucher
     : null;
@@ -121,7 +126,7 @@ function CartSession({ children, authenticated, account }) {
     : 0;
   const total = Math.max(0, subtotal + shippingFee - discountAmount);
   function beginCheckout(payload) {
-    if (!canCheckout || inFlight.current || pendingRef.current) {
+    if (!canCheckout || inFlight.current || voucherPending.current || pendingRef.current) {
       return { success: false, error: 'Giỏ hàng chưa sẵn sàng hoặc có đơn đang chờ xác nhận.' };
     }
     try {
@@ -142,6 +147,9 @@ function CartSession({ children, authenticated, account }) {
   }
 
   const applyVoucher = async (rawCode) => {
+    if (inFlight.current || pendingRef.current || voucherPending.current) {
+      return { success: false, error: 'Giỏ hàng đang cập nhật.' };
+    }
     if (!authenticated) {
       const error = 'Vui lòng đăng nhập để áp dụng mã giảm giá.';
       setVoucherError(error);
@@ -152,6 +160,7 @@ function CartSession({ children, authenticated, account }) {
       setVoucherError(error);
       return { success: false, error };
     }
+    voucherPending.current = true;
     setVoucherBusy(true);
     setVoucherError('');
     try {
@@ -167,6 +176,7 @@ function CartSession({ children, authenticated, account }) {
       }
       return { success: false, error: message };
     } finally {
+      voucherPending.current = false;
       if (mounted.current) setVoucherBusy(false);
     }
   };
@@ -178,7 +188,7 @@ function CartSession({ children, authenticated, account }) {
 
   return <CartContext.Provider value={{
     cart, cartCount: snapshot?.itemCount || 0, subtotal, shippingFee,
-    total, discountAmount, appliedVoucher: activeVoucher, voucherBusy, voucherError: effectiveVoucherError,
+    total, discountAmount, appliedVoucher: activeVoucher, selectedVoucher: appliedVoucher, voucherBusy, voucherError: effectiveVoucherError,
     cartLoading, cartBusy, cartError, canCheckout, pendingCheckout, beginCheckout, finishCheckout,
     addToCart, updateQuantity, removeFromCart, clearCart, reloadCart, applyVoucher, removeVoucher,
   }}>{children}</CartContext.Provider>;

@@ -12,6 +12,14 @@ async function loadMetadata() {
   return metadataPromise;
 }
 
+export async function productSpecs(product) {
+  const metadata = await loadMetadata();
+  const entry = metadata.entries[product.slug];
+  const family = entry && metadata.families[entry.family];
+  const option = family?.options?.find(item => item.slug === product.slug || item.slug === entry.option);
+  return option?.specs || family?.specs || product.specs || {};
+}
+
 export async function loadProductOptions(product) {
   const metadata = await loadMetadata();
   if (!metadata.entries[product.slug]) return null;

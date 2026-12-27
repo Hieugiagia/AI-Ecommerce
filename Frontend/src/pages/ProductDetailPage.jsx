@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Star,
@@ -111,9 +111,17 @@ export default function ProductDetailPage() {
     setSelectedOption(option); setQuantity(1); setAddError(''); setIsAdded(false);
     setActiveImage(option?.image || product.image);
   }
-  const [activeTab, setActiveTab] = useState('specs'); // 'specs', 'desc', 'reviews'
+  const [params] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(() => params.get('tab') === 'reviews' ? 'reviews' : 'specs');
   const [reviewSummary, setReviewSummary] = useState({ productId: null, total: 0, averageRating: null });
   const tabsSectionRef = useRef(null);
+  const initialReviews = useRef(activeTab === 'reviews');
+  useEffect(() => {
+    if (initialReviews.current && !optionsState.loading && tabsSectionRef.current) {
+      initialReviews.current = false;
+      tabsSectionRef.current.scrollIntoView({ block: 'start' });
+    }
+  }, [optionsState.loading]);
 
   const hasOptions = !!optionsData?.options.length;
   const purchaseProduct = product && optionsForSlug === product.slug && !optionsState.loading && !optionsState.error
@@ -305,6 +313,8 @@ export default function ProductDetailPage() {
             </div>
           </div>
           {wishlistError && <p role="alert" className="text-rose-700">{wishlistError}</p>}
+          {activeReviewProductId && <Link className="block mt-3 text-center font-semibold text-orange-700 underline"
+            to={'/compare?ids='+activeReviewProductId}>So sánh phiên bản này</Link>}
 
           {/* Dải ảnh Thumbnails */}
           {product.gallery && product.gallery.length > 1 && (

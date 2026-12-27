@@ -15,7 +15,7 @@ import VoucherBox from '../components/VoucherBox';
 
 export default function CartPage() {
   const {
-    cart, cartLoading, cartBusy, cartError, canCheckout, reloadCart, pendingCheckout,
+    cart, cartLoading, cartBusy, cartError, canCheckout, reloadCart, pendingCheckout, voucherBusy, voucherError,
     subtotal,
     discountAmount,
     appliedVoucher,
@@ -258,7 +258,7 @@ export default function CartPage() {
               </div>
             </div>
 
-            {!canCheckout && <p className="text-sm text-amber-700">Vui lòng xử lý các sản phẩm không khả dụng và lỗi giỏ hàng trước khi đặt hàng.</p>}
+            {!canCheckout && !voucherBusy && !voucherError && <p className="text-sm text-amber-700">Vui lòng xử lý các sản phẩm không khả dụng và lỗi giỏ hàng trước khi đặt hàng.</p>}
             {/* Nút Đặt hàng */}
             <motion.button
               whileHover={{ scale: 1.01 }}

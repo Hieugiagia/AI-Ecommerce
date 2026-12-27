@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, LayoutGrid, ShoppingBag, Package, FolderTree, Search, LogOut, Store, SlidersHorizontal, Users, Tag, CircleHelp, Menu, X, PanelLeftClose, PanelLeftOpen, Boxes, ReceiptText } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import BrandLogo from '../components/BrandLogo';
+import { ChartColumn, MessageSquareText } from 'lucide-react';
 import NotificationDropdown from '../components/NotificationDropdown';
 import '../styles/admin.css';
 
@@ -11,7 +12,9 @@ const groups = [
   {label:'Tổng quan',path:'/admin/dashboard',icon:LayoutGrid},
   {label:'Sản phẩm',path:'/admin/products',icon:Package},
   {label:'Danh mục',path:'/admin/categories',icon:FolderTree},
-  {label:'Tồn kho',path:'/admin/products?tab=low_stock',icon:Boxes},
+  {label:'Tồn kho',path:'/admin/inventory',icon:Boxes},
+  {label:'Doanh thu',path:'/admin/revenue',icon:ChartColumn},
+  {label:'Đánh giá',path:'/admin/reviews',icon:MessageSquareText},
   {label:'Đơn hàng',path:'/admin/orders',icon:ShoppingBag},
   {label:'Đối soát thanh toán',path:'/admin/reconciliation',icon:ReceiptText},
   {label:'Thu cũ đổi mới',path:'/admin/trade-ins',icon:Package},

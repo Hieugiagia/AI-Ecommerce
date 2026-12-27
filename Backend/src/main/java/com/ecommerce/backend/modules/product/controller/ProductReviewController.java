@@ -98,7 +98,7 @@ public class ProductReviewController {
         }
 
         var result = reviewRepository
-                .findByProductIdOrderByCreatedAtDescIdDesc(
+                .findByProductIdAndHiddenFalseOrderByCreatedAtDescIdDesc(
                         productId,
                         PageRequest.of(page - 1, 20)
                 );

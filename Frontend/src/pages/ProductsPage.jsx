@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, useParams, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, X, ChevronRight, LayoutGrid, ShieldCheck, RotateCcw, Zap, SlidersHorizontal, ArrowUpDown, Flame, Check } from 'lucide-react';
-import { priceBounds } from '../services/productFilters';
+import { priceBounds, productFilterLocation } from '../services/productFilters';
 import ProductCard from '../components/ProductCard';
 import CategoryBanner from '../components/CategoryBanner';
 import { categoryIcon } from '../data/categoryUi';
@@ -32,16 +32,7 @@ export default function ProductsPage() {
   const error = loading ? '' : result.error;
 
   function changeFilter(key, value) {
-    const next = new URLSearchParams(searchParams);
-    if (paramCategory) next.set('category', paramCategory);
-    next.delete('brand');
-    next.delete('q');
-    if (searchQuery) next.set('search', searchQuery);
-    if (!value || value === 'all') next.delete(key);
-    else next.set(key, value);
-    if (key !== 'page') next.delete('page');
-    // Older iOS Safari supports toString() but not URLSearchParams.size.
-    navigate({ pathname: '/products', search: next.toString() }, { replace: key === 'search' });
+    navigate(productFilterLocation(searchParams, paramCategory, key, value), { replace: key === 'search' });
   }
   const setSearchQuery = (value) => changeFilter('search', value);
   const setPriceRange = (value) => changeFilter('price', value);

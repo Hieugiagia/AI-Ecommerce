@@ -22,7 +22,7 @@ import VoucherBox from '../components/VoucherBox';
 export default function CheckoutPage() {
   const {
     cart, subtotal, discountAmount, appliedVoucher, shippingFee, total, cartLoading, cartBusy, cartError, canCheckout,
-    reloadCart, pendingCheckout, beginCheckout, finishCheckout, removeVoucher,
+    reloadCart, pendingCheckout, beginCheckout, finishCheckout, removeVoucher, voucherBusy, voucherError,
   } = useCart();
   const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -203,7 +203,7 @@ export default function CheckoutPage() {
       </div>
 
       {orderError && <p role="alert" className="mb-4 text-rose-700">{orderError}</p>}
-      {!canCheckout && <p className="mb-4 text-amber-700">Giỏ hàng có sản phẩm không khả dụng hoặc đang cập nhật. Vui lòng kiểm tra lại.</p>}
+      {!canCheckout && !voucherBusy && !voucherError && <p className="mb-4 text-amber-700">Giỏ hàng có sản phẩm không khả dụng hoặc đang cập nhật. Vui lòng kiểm tra lại.</p>}
       <form onSubmit={handlePlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-10">
         <fieldset disabled={placingOrder} className="contents">
         {/* CỘT TRÁI: Form Địa chỉ & Phương thức thanh toán (7 cột) */}
