@@ -16,6 +16,7 @@ import ProductCard from '../components/ProductCard';
 import { voucherService } from '../services/voucherService';
 import { productService } from '../services/productService';
 import { formatDisplayDateTime } from '../services/dateDisplay';
+import { useVoucherCopy } from '../hooks/useVoucherCopy';
 
 const formatVND = (value) =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
@@ -31,7 +32,7 @@ const PRODUCT_TABS = [
 export default function PromotionsPage({ onOpenAiChat }) {
   const [voucherRetry, setVoucherRetry] = useState(0);
   const [vouchersState, setVouchersState] = useState({ version: -1, items: [], error: '' });
-  const [copiedCode, setCopiedCode] = useState(null);
+  const { copiedCode, copy: handleCopy } = useVoucherCopy();
 
   const [activeTab, setActiveTab] = useState('all');
   const [productRetry, setProductRetry] = useState(0);
@@ -65,12 +66,6 @@ export default function PromotionsPage({ onOpenAiChat }) {
       });
     return () => { active = false; };
   }, [activeTab, productKey]);
-
-  const handleCopy = (code) => {
-    navigator.clipboard?.writeText(code).catch(() => {});
-    setCopiedCode(code);
-    setTimeout(() => setCopiedCode(null), 2500);
-  };
 
   return (
     <div className="space-y-12 sm:space-y-16 pb-20 antialiased text-slate-800">

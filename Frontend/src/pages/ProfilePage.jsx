@@ -24,36 +24,37 @@ function tabFromSearch(search) {
 }
 
 export default function ProfilePage() {
+  const { user } = useAuth();
+  return <AccountProfile key={user?.id ?? 'guest'} />;
+}
+
+function AccountProfile() {
   const { user, isAuthenticated, isAdmin, logout, updateProfile, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [activeTab, setActiveTab] = useState(() => tabFromSearch(location.search));
-  const [profileData, setProfileData] = useState({
+  const activeTab = tabFromSearch(location.search);
+  function setActiveTab(tab) {
+    const query = new URLSearchParams(location.search);
+    query.set('tab', tab);
+    navigate({ search: query.toString() });
+  }
+  const [changes, setChanges] = useState({});
+  const profileData = {
     fullName: user?.fullName || '',
     phone: user?.phone || '',
     email: user?.email || '',
-  });
+    ...changes,
+  };
   const [isSaved, setIsSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const inFlight = useRef(false);
   const mounted = useRef(false);
-  const account = useRef(user?.id);
-  account.current = user?.id;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  useEffect(() => {
-    setProfileData({ fullName: user?.fullName || '', phone: user?.phone || '', email: user?.email || '' });
-  }, [user?.id, user?.fullName, user?.phone, user?.email]);
-  useEffect(() => {
-    const requested = new URLSearchParams(location.search).get('tab');
-    if (requested === 'addresses' || requested === 'trade-in' || requested === 'info' || requested === 'orders') {
-      setActiveTab(requested);
-    }
-  }, [location.search]);
   function editProfile(field, value) {
     setIsSaved(false); setSaveError('');
-    setProfileData(previous => ({ ...previous, [field]: value }));
+    setChanges(previous => ({ ...previous, [field]: value }));
   }
 
   if (!isAuthenticated) {
@@ -85,16 +86,15 @@ export default function ProfilePage() {
   const handleSaveInfo = async (e) => {
     e.preventDefault();
     if (inFlight.current || loading) return;
-    const accountId = user.id;
     inFlight.current = true; setSaving(true); setSaveError(''); setIsSaved(false);
     try {
       const result = await updateProfile(profileData);
-      if (!mounted.current || account.current !== accountId) return;
-      if (result.success) setIsSaved(true);
+      if (!mounted.current) return;
+      if (result.success) { setChanges({}); setIsSaved(true); }
       else setSaveError(result.error || 'Chưa lưu được thông tin.');
     } finally {
       inFlight.current = false;
-      if (mounted.current && account.current === accountId) setSaving(false);
+      if (mounted.current) setSaving(false);
     }
   };
 

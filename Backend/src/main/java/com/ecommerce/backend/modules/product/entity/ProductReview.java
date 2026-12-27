@@ -41,6 +41,9 @@ public class ProductReview {
     @Column(nullable = false, length = 1000)
     private String comment;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean hidden;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

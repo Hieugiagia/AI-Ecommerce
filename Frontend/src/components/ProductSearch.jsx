@@ -14,7 +14,8 @@ export default function ProductSearch({ onNavigate }) {
   const wrapper = useRef(null);
   const input = useRef(null);
   const listId = useId();
-  const [term, setTerm] = useState('');
+  const [term, setTerm] = useState(() => location.pathname === '/products'
+    ? new URLSearchParams(location.search).get('search') || '' : '');
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [retry, setRetry] = useState(0);
@@ -28,13 +29,8 @@ export default function ProductSearch({ onNavigate }) {
   const activeProduct = visible && !loading ? products[activeIndex] : null;
 
   useEffect(() => {
-    setOpen(false); setActiveIndex(-1);
-    if (location.pathname === '/products') setTerm(new URLSearchParams(location.search).get('search') || '');
-  }, [location.key, location.pathname, location.search]);
-
-  useEffect(() => {
     let active = true;
-    if (!eligible) return;
+    if (!eligible || !open) return;
     const timer = setTimeout(async () => {
       setResult({ query, products: [], total: 0, loading: true, error: '' });
       try {
@@ -45,7 +41,7 @@ export default function ProductSearch({ onNavigate }) {
       }
     }, 280);
     return () => { active = false; clearTimeout(timer); };
-  }, [query, eligible, retry]);
+  }, [query, eligible, retry, open]);
 
   useEffect(() => {
     const outside = event => {

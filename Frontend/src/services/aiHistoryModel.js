@@ -1,7 +1,8 @@
 import { normalizeChatResponse } from './aiModel.js';
+import { createRequestId } from './requestId.js';
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 export const aiDraftKey = account => 'zentro_ai_draft:' + account;
-export function newAiDraft() { return { selectedId: null, clientKey: crypto.randomUUID(), pending: null }; }
+export function newAiDraft() { return { selectedId: null, clientKey: createRequestId(), pending: null }; }
 export function readAiDraft(storage, account) {
   try {
     const data = JSON.parse(storage.getItem(aiDraftKey(account)));

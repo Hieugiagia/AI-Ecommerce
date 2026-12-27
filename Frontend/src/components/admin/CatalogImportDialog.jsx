@@ -32,7 +32,6 @@ export default function CatalogImportDialog({ onClose, onImported, kind = 'produ
   }, []);
   useEffect(() => {
     let active = true;
-    setLoading(true); setError(''); setExisting(null);
     Promise.all([loadReferenceCatalog(kind), loadExistingCatalog()]).then(([reference, current]) => {
       if (!active) return;
       setCatalog(reference); setExisting(current);
@@ -48,10 +47,11 @@ export default function CatalogImportDialog({ onClose, onImported, kind = 'produ
     return () => window.removeEventListener('beforeunload', protect);
   }, [running]);
 
+  const phase = progress?.phase;
   useEffect(() => {
     if (error && bodyNode.current) bodyNode.current.scrollTop = 0;
-    else if (progress && progress.phase !== 'error') progressNode.current?.scrollIntoView({ block: 'nearest' });
-  }, [error, progress?.phase]);
+    else if (phase && phase !== 'error') progressNode.current?.scrollIntoView({ block: 'nearest' });
+  }, [error, phase]);
 
   const planning = useMemo(() => {
     if (!catalog || !existing) return { plan: null, error: '' };
@@ -95,7 +95,13 @@ export default function CatalogImportDialog({ onClose, onImported, kind = 'produ
       if (mounted.current) setRunning(false);
     }
   }
-  function retry() { setProgress(null); setReload(value => value + 1); }
+  function retry() {
+    setProgress(null);
+    setLoading(true);
+    setError('');
+    setExisting(null);
+    setReload(value => value + 1);
+  }
   function toggle(slug) { setSelected(values => values.includes(slug) ? values.filter(value => value !== slug) : [...values, slug]); }
 
   return <dialog ref={dialog} className="catalog-import-dialog" aria-labelledby="catalog-import-title" onCancel={event => { event.preventDefault(); close(); }}>

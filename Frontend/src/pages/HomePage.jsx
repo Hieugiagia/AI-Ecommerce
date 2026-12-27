@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, PackageCheck, ShoppingBag, Sparkles, Smartphone, Laptop, Headphones, Watch, Monitor, Home, LayoutGrid, RefreshCw } from 'lucide-react';
+import { ShieldCheck, PackageCheck, ShoppingBag, Sparkles, Laptop, Headphones, LayoutGrid, RefreshCw } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import { productService } from '../services/productService';
 import { categoryService } from '../services/categoryService';

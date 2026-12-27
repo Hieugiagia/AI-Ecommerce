@@ -70,4 +70,10 @@ public class Payment extends BaseEntity {
 
     @Column(name = "payos_started_at")
     private LocalDateTime payosStartedAt;
+
+    @Column(name = "reconciliation_checked_at")
+    private LocalDateTime reconciliationCheckedAt;
+
+    @Column(name = "reconciliation_issue", length = 24)
+    private String reconciliationIssue;
 }

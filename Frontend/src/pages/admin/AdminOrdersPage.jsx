@@ -1,4 +1,5 @@
 import { formatDisplayDateTime } from '../../services/dateDisplay';
+import InvoiceButton from '../../components/InvoiceButton';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Eye, X } from 'lucide-react';
@@ -34,6 +35,7 @@ function Actions({ entry, busy, onSelect }) {
 function OrderDetail({ entry }) {
   const order = entry.order;
   return <div className="space-y-5">
+    <InvoiceButton order={order} />
     <p className="font-semibold text-indigo-700">{ORDER_STATUSES[order.status]} · {date(order.createdAt)}</p>
     <div className="rounded-2xl bg-slate-50 p-4 text-sm space-y-2">
       <p><strong>Tài khoản:</strong> {entry.customerName || 'Chưa có thông tin'} (#{entry.customerId})</p>

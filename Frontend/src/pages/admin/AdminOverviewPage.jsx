@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { RefreshCw, Wallet, Banknote, BadgeCheck, ChartNoAxesCombined, Info, MapPin, UserRound, CalendarDays } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { loadStoreOverview } from '../../services/storeOverviewService';
-import { salesOverview, orderActivity } from '../../services/adminOverviewModel';
+import { orderActivity } from '../../services/adminOverviewModel';
 import { ORDER_STATUSES } from '../../services/orderModel';
 
 const money = (value) => value == null ? '—' : new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(value);
@@ -35,7 +35,9 @@ export default function AdminOverviewPage() {
   const loading = result.version !== refresh;
   const data = loading ? null : result.data;
   const recent = data?.recent?.orders || [];
-  const activity = orderActivity(recent, period);
+  const daily = new Map(data?.summary?.activity.map(row => [row.date, row.count]));
+  const activity = orderActivity(recent, period).map(day =>
+    data?.summary ? { ...day, count: daily.get(day.key) ?? 0 } : day);
   const maxActivity = Math.max(1, ...activity.map((day) => day.count));
   const groupData = data?.[group];
   const visible = groupData?.orders.slice(0, 5) || [];
@@ -43,13 +45,14 @@ export default function AdminOverviewPage() {
   const now = new Date();
   const displayName = user?.fullName?.trim().split(/\s+/).slice(-1)[0] || 'bạn';
   const products = data?.products?.products || [];
-  const sales = data?.recent ? salesOverview(recent) : null;
+  const sales = data?.summary?.sales;
 
   return <div className="admin-overview">
     <div className="admin-overview-heading"><div><div className="admin-eyebrow"><i /> ZENTRO STORE / TỔNG QUAN</div><h1>Tổng quan cửa hàng</h1><p>Chào {displayName}, cùng theo dõi đơn hàng và những việc cần xử lý hôm nay.</p></div><div className="admin-heading-actions"><button disabled={loading} className="admin-soft-button" onClick={() => setRefresh((value) => value + 1)}><RefreshCw size={13} className={loading ? 'animate-spin' : ''} /><span>Làm mới</span></button><Link className="admin-primary" to="/admin/orders?status=PENDING">Xử lý đơn hàng </Link></div></div>
     {loading && <span className="sr-only" role="status">Đang tải tổng quan cửa hàng</span>}
     {!loading && (result.error || data?.errors.length > 0) && <div role="alert" className="admin-error-strip"><span>{result.error || 'Chưa tải được một số dữ liệu: ' + data.errors.join(', ') + '.'}</span><button onClick={() => setRefresh((value) => value + 1)}>Thử lại</button></div>}
-    <div className="admin-stats-scope"><Info size={16}/><span>{data?.recent ? 'Thống kê trên ' + recent.length + ' đơn gần nhất được tải' + (data.recent.total > recent.length ? ' trong ' + data.recent.total + ' đơn của cửa hàng' : '') + '. Doanh thu chỉ tính đơn đã giao và thanh toán, không gồm phí giao hàng.' : 'Đang chờ dữ liệu đơn hàng để tổng hợp chỉ số bán hàng.'}</span></div>
+    <div className="admin-stats-scope"><Info size={16}/><span>Toàn cửa hàng · Doanh thu tính trên đơn đã giao và thanh toán sau giảm giá, không gồm phí vận chuyển.</span></div>
+    <Link className="inline-block mb-4 text-orange-700 underline" to="/admin/revenue">Xem doanh thu toàn cửa hàng và xuất Excel →</Link>
     <div className="admin-overview-top">
     <div className="admin-metric-grid">
       <Metric title="Tổng doanh thu" icon={Wallet} value={money(sales?.revenue)} note="Tiền sản phẩm từ đơn đã hoàn tất" loading={loading} currency><span className="metric-explanation">{sales ? count(sales.completedOrders) + ' đơn đã giao và thanh toán' : 'Chưa có dữ liệu doanh thu'}</span></Metric>
@@ -58,7 +61,7 @@ export default function AdminOverviewPage() {
       <Metric title="Giá trị đơn trung bình" icon={ChartNoAxesCombined} value={money(sales?.averageOrder)} note="Trung bình tiền sản phẩm trên đơn hoàn tất" loading={loading} currency><span className="metric-explanation">{sales?.completedOrders ? 'Không bao gồm phí giao hàng' : 'Chưa có đơn hoàn tất để tính'}</span></Metric>
     </div>
     <section className="admin-performance">
-      <div className="admin-performance-head"><div><h2>Hoạt động đơn hàng</h2><p>{data?.recent ? 'Trong ' + recent.length + ' đơn gần nhất được tải' : 'Theo dõi số đơn được tạo mỗi ngày'}</p></div><div className="admin-period-switch" aria-label="Khoảng thời gian biểu đồ">{[7,14].map(days => <button key={days} aria-pressed={period === days} className={period === days ? 'is-active' : ''} onClick={() => setPeriod(days)}>{days} ngày</button>)}</div></div>
+      <div className="admin-performance-head"><div><h2>Hoạt động đơn hàng</h2><p>{data?.summary ? 'Tất cả đơn được tạo mỗi ngày' : 'Dựa trên '+recent.length+' đơn gần nhất'}</p></div><div className="admin-period-switch" aria-label="Khoảng thời gian biểu đồ">{[7,14].map(days => <button key={days} aria-pressed={period === days} className={period === days ? 'is-active' : ''} onClick={() => setPeriod(days)}>{days} ngày</button>)}</div></div>
       <p className="admin-performance-date"><CalendarDays size={12}/>{formatDisplayDate(now, { timeZone: 'Asia/Ho_Chi_Minh' })}</p>
       {loading ? <div className="admin-chart-empty">Đang tải dữ liệu…</div> : !data?.recent ? <div className="admin-chart-empty">Chưa tải được dữ liệu biểu đồ</div> : <div className="admin-activity-chart" role="img" aria-label={'Số đơn theo ngày: ' + activity.map(day => day.label + ': ' + day.count).join(', ')}>{activity.map(day => <div key={day.key} className="admin-chart-column" title={day.label + ': ' + day.count + ' đơn'}><b>{day.count || ''}</b><i style={{height: day.count ? Math.max(7,day.count/maxActivity*136) : 2}}/><span>{day.label}</span></div>)}</div>}
       <div className="admin-chart-legend"><span><i/>Số đơn được tạo</span></div>

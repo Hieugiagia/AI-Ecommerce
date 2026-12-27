@@ -13,12 +13,13 @@ export async function loadStoreOverview() {
       if (!Array.isArray(categories)) throw new Error('Dữ liệu danh mục không hợp lệ');
       return categories;
     }],
+    ['Thống kê toàn cửa hàng', () => apiRequest('/admin/revenue/summary')],
   ];
   const results = await Promise.allSettled(requests.map(([, request]) => request()));
   const values = results.map((result) => result.status === 'fulfilled' ? result.value : null);
   return {
     recent: values[0], pending: values[1], shipping: values[2], products: values[3], categories: values[4],
     errors: results.flatMap((result, index) => result.status === 'rejected' ? [requests[index][0]] : []),
-    updatedAt: new Date().toISOString(),
+    summary: values[5], updatedAt: new Date().toISOString(),
   };
 }
