@@ -13,7 +13,7 @@ export default function AiPreferences({ canSend, onSend }) {
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    let active = true; setLoading(true); setLoadError('');
+    let active = true;
     apiRequest('/categories').then(rows => {
       if (!Array.isArray(rows)) throw new Error('Chưa đọc được danh mục.');
       const available = rows.filter(row => row.isActive !== false && row.slug !== 'all' && row.slug && row.name);
@@ -30,7 +30,7 @@ export default function AiPreferences({ canSend, onSend }) {
   }
   return <form className="ai-preferences" aria-label="Tư vấn theo nhu cầu" onSubmit={submit}>
     {loading && <p role="status">Đang tải danh mục…</p>}
-    {loadError && <p role="status">{loadError} <button type="button" onClick={() => setRetry(value => value + 1)}>Thử lại</button></p>}
+    {loadError && <p role="status">{loadError} <button type="button" onClick={() => { setLoading(true); setLoadError(''); setRetry(value => value + 1); }}>Thử lại</button></p>}
     <fieldset disabled={loading || !canSend || !!loadError}>
       <label>Loại sản phẩm<select required aria-label="Loại sản phẩm cần tư vấn" value={category} onChange={event => setCategory(event.target.value)}><option value="">Chọn loại sản phẩm</option>{categories.map(row => <option key={row.slug} value={row.slug}>{row.name}</option>)}</select></label>
       <div><label>Thương hiệu<input aria-label="Thương hiệu cần tư vấn" value={brand} maxLength={50} placeholder="Ví dụ: Samsung" onChange={event => setBrand(event.target.value)}/></label>

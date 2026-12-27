@@ -70,7 +70,7 @@ export default function PaymentMethods({ value, onChange, amount = null }) {
       ? 'Chưa sẵn sàng thanh toán (chờ cấu hình PayOS trên Backend).'
       : !payosAmountValid
         ? `PayOS hỗ trợ từ ${formatVND(result.payosMinAmount)} đến ${formatVND(result.payosMaxAmount)}. Vui lòng chọn COD.`
-        : 'Quét mã VietQR bằng mọi ứng dụng ngân hàng, tự động xác nhận ngay.';
+        : 'Chuyển tiền thật qua ứng dụng ngân hàng. Mã mới có hiệu lực 30 phút. Nếu chưa thấy kết quả, hãy kiểm tra lại đơn trước khi chuyển thêm.';
 
   const momoHint = loading
     ? 'Đang kiểm tra...'

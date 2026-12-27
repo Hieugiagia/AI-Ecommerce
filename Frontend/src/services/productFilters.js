@@ -19,5 +19,18 @@ const ranges = {
 };
 
 export function priceBounds(range) {
-  return { ...(Object.hasOwn(ranges, range) ? ranges[range] : ranges.all) };
+  return { ...(Object.prototype.hasOwnProperty.call(ranges, range) ? ranges[range] : ranges.all) };
+}
+
+export function productFilterLocation(params, category, key, value) {
+  const next = new URLSearchParams(params);
+  if (category) next.set('category', category);
+  if (!next.get('search') && next.get('q')) next.set('search', next.get('q'));
+  next.delete('q');
+  next.delete('brand');
+  if (!value || (key !== 'search' && value === 'all')) next.delete(key);
+  else next.set(key, value);
+  if (key !== 'page') next.delete('page');
+  // Older Safari versions support toString() but lack URLSearchParams.size.
+  return { pathname: '/products', search: next.toString() };
 }

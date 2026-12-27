@@ -12,11 +12,11 @@ public interface ProductReviewRepository
 
     boolean existsByUserIdAndProductId(Long userId, Long productId);
 
-    Page<ProductReview> findByProductIdOrderByCreatedAtDescIdDesc(
+    Page<ProductReview> findByProductIdAndHiddenFalseOrderByCreatedAtDescIdDesc(
             Long productId,
             Pageable pageable
     );
 
-    @Query("select avg(r.rating) from ProductReview r where r.product.id = :productId")
+    @Query("select avg(r.rating) from ProductReview r where r.product.id = :productId and r.hidden = false")
     Double findAverageRatingByProductId(@Param("productId") Long productId);
 }

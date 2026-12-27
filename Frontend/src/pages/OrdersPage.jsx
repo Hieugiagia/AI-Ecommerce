@@ -1,4 +1,6 @@
 import { formatDisplayDateTime } from '../services/dateDisplay';
+import InvoiceButton from '../components/InvoiceButton';
+import ReorderItem from '../components/ReorderItem';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Package, Eye, Ban, X, Check } from 'lucide-react';
@@ -22,9 +24,16 @@ function OrderProgress({ status }) {
   </ol>;
 }
 
-function OrderItems({ items }) {
+function OrderItems({ items, detailStatus }) {
   return <div className="divide-y divide-slate-100">{items.map((item, index) => <div key={item.productId + ':' + index} className="flex items-start justify-between gap-4 py-3">
-    <div className="flex gap-3"><Package className="mt-1 h-5 w-5 shrink-0 text-indigo-400" /><div><p className="text-sm font-semibold">{item.name}</p><p className="mt-1 text-xs text-slate-500">{money(item.price)} × {item.quantity}</p></div></div>
+    <div className="flex gap-3"><Package className="mt-1 h-5 w-5 shrink-0 text-indigo-400" /><div>
+      <Link to={'/product/'+item.productId} className="text-sm font-semibold hover:underline">{item.name}</Link>
+      <p className="mt-1 text-xs text-slate-500">{money(item.price)} × {item.quantity}</p>
+      {detailStatus && <div className="flex flex-wrap gap-3 mt-2 text-sm">
+        {detailStatus === 'DELIVERED' && <Link className="underline" to={'/product/'+item.productId+'?tab=reviews'}>Đánh giá</Link>}
+        {['DELIVERED','CANCELLED'].includes(detailStatus) && <ReorderItem item={item}/>}
+      </div>}
+    </div></div>
     <strong className="shrink-0 text-sm">{money(item.lineTotal)}</strong>
   </div>)}</div>;
 }
@@ -158,7 +167,8 @@ function CustomerOrders({ authenticated, embedded }) {
       <header className="flex items-start justify-between gap-4"><h2 id="order-detail-title" className="break-all font-bold text-lg">Chi tiết đơn {code}</h2><button aria-label="Đóng chi tiết" disabled={busy} onClick={() => changeParam('orderCode', '')}><X /></button></header>
       {detailLoading ? <p role="status">Đang tải chi tiết...</p> : detail.error ? <div role="alert" className="space-y-3 text-rose-700"><p>{detail.error}</p><button className="underline" onClick={() => setRefresh((value) => value + 1)}>Thử lại</button></div> : selected && <>
         <p className="text-sm font-semibold text-indigo-700">{ORDER_STATUSES[selected.status]} · {date(selected.createdAt)}</p>
-        <OrderProgress status={selected.status} /><OrderItems items={selected.items} />
+        <OrderProgress status={selected.status} /><OrderItems items={selected.items} detailStatus={selected.status} />
+        <InvoiceButton order={selected} />
         <div className="rounded-2xl bg-slate-50 p-4 text-sm space-y-2">
           <p><strong>Người nhận:</strong> {selected.receiverName || 'Chưa có thông tin'}</p><p><strong>Điện thoại:</strong> {selected.receiverPhone || 'Chưa có thông tin'}</p><p><strong>Địa chỉ:</strong> {selected.shippingAddress || 'Chưa có thông tin'}</p>
           {selected.note && <p><strong>Ghi chú:</strong> {selected.note}</p>}

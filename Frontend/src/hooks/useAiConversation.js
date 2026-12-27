@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { aiService } from '../services/aiService';
+import { createRequestId } from '../services/requestId.js';
 import { completedChatHistory } from '../services/aiModel';
 import { aiHistoryService } from '../services/aiHistoryService';
 import { newAiDraft, readAiDraft, writeAiDraft, turnConfirmed } from '../services/aiHistoryModel';
@@ -16,8 +17,8 @@ export function useAiConversation({ account, authenticated, isOpen }) {
   const [failedAttempt,setFailedAttempt]=useState(null);
   const [selectedId,setSelectedId]=useState(null);
   const mounted=useRef(false),inFlight=useRef(false),initialized=useRef(false),request=useRef(null);
-  const draft=useRef(null);
-  if(!draft.current) draft.current=readAiDraft(sessionStorage,account)||newAiDraft();
+  const [initialDraft] = useState(() => readAiDraft(sessionStorage, account) || newAiDraft());
+  const draft = useRef(initialDraft);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;request.current?.abort();};},[]);
   function saveDraft(value) { writeAiDraft(sessionStorage,account,value);draft.current=value;setSelectedId(value.selectedId); }
   async function refreshList() {
@@ -46,8 +47,9 @@ export function useAiConversation({ account, authenticated, isOpen }) {
       else {setMode('error');setHistoryError(err.message||'Chưa tải được lịch sử.');}
     } finally {inFlight.current=false;if(mounted.current)setLoading(false);}
   }
+  const openHistory = useEffectEvent(loadHistory);
   useEffect(()=>{
-    if(authenticated&&isOpen&&!initialized.current){initialized.current=true;loadHistory();}
+    if(authenticated&&isOpen&&!initialized.current){initialized.current=true;openHistory();}
   },[authenticated,isOpen]);
   async function run(attempt) {
     if(inFlight.current||!authenticated)return;
@@ -82,7 +84,7 @@ export function useAiConversation({ account, authenticated, isOpen }) {
   function send(text) {
     if(inFlight.current||!authenticated||!['saved','temporary'].includes(mode)||loading||failedAttempt)return false;
     const value=String(text||'').trim();if(!value||value.length>2000)return false;
-    const attempt={id:crypto.randomUUID(),text:value,history:mode==='temporary'?completedChatHistory(messages):[]};
+    const attempt={id:createRequestId(),text:value,history:mode==='temporary'?completedChatHistory(messages):[]};
     if(mode==='saved'){
       try{saveDraft({...draft.current,pending:attempt});}
       catch{setError('Chưa chuẩn bị được trạng thái gửi. Vui lòng kiểm tra quyền lưu trữ của trình duyệt.');return false;}
@@ -96,7 +98,7 @@ export function useAiConversation({ account, authenticated, isOpen }) {
     try {
       const conversation=await aiHistoryService.get(id);
       if(!mounted.current)return;
-      saveDraft({selectedId:id,clientKey:crypto.randomUUID(),pending:null});
+      saveDraft({selectedId:id,clientKey:createRequestId(),pending:null});
       setMessages([greeting(),...conversation.messages]);setMode('saved');setHistoryError('');
     } catch(err){if(mounted.current)setHistoryError(err.message);}
     finally{inFlight.current=false;if(mounted.current)setLoading(false);}

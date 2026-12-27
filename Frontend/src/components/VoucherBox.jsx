@@ -10,6 +10,7 @@ export default function VoucherBox({ disabled = false }) {
   const {
     subtotal,
     appliedVoucher,
+    selectedVoucher,
     discountAmount,
     voucherBusy,
     voucherError,
@@ -58,11 +59,11 @@ export default function VoucherBox({ disabled = false }) {
         )}
       </div>
 
-      {appliedVoucher ? (
+      {selectedVoucher ? (
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 text-xs">
           <div className="min-w-0">
-            <p className="font-mono font-bold text-emerald-900 truncate">{appliedVoucher.code}</p>
-            <p className="text-emerald-700">Giảm {formatVND(discountAmount)} cho đơn hàng này</p>
+            <p className="font-mono font-bold text-emerald-900 truncate">{selectedVoucher.code}</p>
+            {appliedVoucher && <p className="text-emerald-700">Giảm {formatVND(discountAmount)} cho đơn hàng này</p>}
           </div>
           <button
             type="button"
@@ -109,7 +110,7 @@ export default function VoucherBox({ disabled = false }) {
         </p>
       )}
 
-      {!appliedVoucher && available.length > 0 && (
+      {!selectedVoucher && available.length > 0 && (
         <div className="space-y-1.5">
           <p className="text-[11px] font-medium text-slate-500">Mã đang khả dụng:</p>
           <div className="flex flex-wrap gap-1.5">

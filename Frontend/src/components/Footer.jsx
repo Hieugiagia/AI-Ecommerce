@@ -19,13 +19,14 @@ import BrandLogo from './BrandLogo';
 import { STORE_CONFIG } from '../config/storeConfig';
 import { paymentService } from '../services/paymentService';
 import { voucherService } from '../services/voucherService';
+import { useVoucherCopy } from '../hooks/useVoucherCopy';
 
 const formatVND = (value) =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 
 export default function Footer() {
   const [featuredVoucher, setFeaturedVoucher] = useState(null);
-  const [copiedVoucher, setCopiedVoucher] = useState(false);
+  const { copiedCode: copiedVoucher, copy: handleCopyCode } = useVoucherCopy();
   const [momoEnabled, setMomoEnabled] = useState(null);
   const [payosEnabled, setPayosEnabled] = useState(null);
 
@@ -53,12 +54,6 @@ export default function Footer() {
       });
     return () => { active = false; };
   }, []);
-
-  const handleCopyCode = (code) => {
-    navigator.clipboard?.writeText(code).catch(() => {});
-    setCopiedVoucher(true);
-    setTimeout(() => setCopiedVoucher(false), 2000);
-  };
 
   // 5 Cam kết dịch vụ chuẩn công nghệ cao cấp
   const commitments = [
@@ -360,22 +355,18 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* ================= 4. BẢN QUYỀN & TRẠNG THÁI HỆ THỐNG ================= */}
+        {/* Bản quyền và liên kết nhanh */}
         <div className="border-t border-slate-200/80 mt-12 pt-6 flex flex-col md:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="font-semibold text-slate-700">Zentro AI Engine:</span>
-            <span>Hệ thống hoạt động ổn định 99.99% • Bảo mật đa lớp</span>
-          </div>
+          <Link to="/wishlist" className="hover:underline">Sản phẩm yêu thích</Link>
 
           <p className="text-center">
             &copy; 2026 Zentro Store. All rights reserved.
           </p>
 
-          <div className="flex items-center gap-4 text-[11px]">
-            <a href="#terms" className="hover:text-indigo-600 transition-colors">Điều khoản dịch vụ</a>
+          <div className="flex items-center gap-4 text-sm">
+            <Link to="/orders" className="hover:underline">Đơn hàng của tôi</Link>
             <span>•</span>
-            <a href="#privacy" className="hover:text-indigo-600 transition-colors">Chính sách bảo mật</a>
+            <Link to="/profile" className="hover:underline">Quản lý tài khoản</Link>
           </div>
         </div>
       </div>

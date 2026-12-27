@@ -1,9 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { AuthContext } from './AuthContext';
 import { authService } from '../services/authService';
 import { confirmedAuth } from '../services/authModel';
 import { profilePayload, confirmedProfile } from '../services/profileModel';
-
-const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem('auth_token') || null);
@@ -30,15 +29,13 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('auth:unauthorized', clearSession);
   }, []);
 
-  // Lưu trạng thái vào localStorage khi có thay đổi
+  // Chỉ đồng bộ hồ sơ. API có thể đã làm mới access token trong lúc tải hồ sơ.
   useEffect(() => {
     try {
       if (user && token) {
         localStorage.setItem('ai_ecommerce_user', JSON.stringify(user));
-        localStorage.setItem('auth_token', token);
       } else {
         localStorage.removeItem('ai_ecommerce_user');
-        localStorage.removeItem('auth_token');
       }
     } catch (err) {
       console.error('Lỗi lưu trữ phiên đăng nhập:', err);
@@ -47,6 +44,7 @@ export function AuthProvider({ children }) {
 
   // Kiểm tra tính hợp lệ của token khi khởi động app
   useEffect(() => {
+    let active = true;
     async function verifySession() {
       if (!token) return;
       try {
@@ -55,22 +53,23 @@ export function AuthProvider({ children }) {
         const response = await authService.getProfile();
         // Backend trả về { user: {...} } hoặc trực tiếp object user
         const profileUser = response?.user || response;
-        if (revision === profileRevision.current && sessionRef.current.token === token && (profileUser?.id || profileUser?.email)) {
+        if (active && revision === profileRevision.current && sessionRef.current.token === token && (profileUser?.id || profileUser?.email)) {
           setUser(profileUser);
         }
       } catch (err) {
         // 401 = token hết hạn → logout
-        if (err?.status === 401) {
+        if (active && err?.status === 401 && sessionRef.current.token === token) {
           logout();
         }
         // 500 = lỗi server → giữ nguyên user từ localStorage, không logout
         // (tránh logout nhầm khi BE tạm lỗi)
         console.warn('verifySession error:', err?.status, err?.message);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     verifySession();
+    return () => { active = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
@@ -227,10 +226,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error('useAuth must be used within an AuthProvider');
-  return context;
 }

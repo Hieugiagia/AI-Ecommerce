@@ -3,21 +3,42 @@
  * Cấu hình đường dẫn kết nối Backend API chuẩn RESTful
  */
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+export const API_BASE_URL = import.meta.env?.VITE_API_URL || '/api';
 
-let isRefreshing = false;
-let failedQueue = [];
+const refreshing = new Map();
+const accessToken = () => localStorage.getItem('auth_token') || localStorage.getItem('accessToken');
 
-const processQueue = (error, token = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
+function checkSession(refreshToken) {
+  if (localStorage.getItem('refresh_token') !== refreshToken) {
+    throw new Error('Phiên đăng nhập đã thay đổi. Vui lòng tải lại trang.');
+  }
+}
+
+async function refreshSession(refreshToken) {
+  const response = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
   });
-  failedQueue = [];
-};
+  const data = await response.json().catch(() => null);
+  // A response arriving after logout/account switch must not change the new session.
+  checkSession(refreshToken);
+  if (!response.ok) {
+    if ([400, 401, 403].includes(response.status)) {
+      for (const key of ['auth_token', 'accessToken', 'refresh_token', 'ai_ecommerce_user']) {
+        localStorage.removeItem(key);
+      }
+      window.dispatchEvent(new Event('auth:unauthorized'));
+    }
+    throw Object.assign(new Error(data?.message || 'Chưa thể làm mới phiên đăng nhập.'), { status: response.status });
+  }
+  const token = data?.accessToken || data?.token;
+  if (!token || typeof token !== 'string') throw new Error('Chưa nhận được phiên đăng nhập hợp lệ.');
+  localStorage.setItem('auth_token', token);
+  localStorage.setItem('accessToken', token);
+  if (data.refreshToken) localStorage.setItem('refresh_token', data.refreshToken);
+  return token;
+}
 
 /**
  * Hàm gọi API tổng quát (Fetch Wrapper)
@@ -31,7 +52,8 @@ export async function apiRequest(endpoint, options = {}, isRetry = false) {
     ? endpoint
     : `${API_BASE_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
 
-  const token = localStorage.getItem('auth_token') || localStorage.getItem('accessToken');
+  const token = accessToken();
+  const refreshToken = localStorage.getItem('refresh_token');
 
   const headers = {
     'Content-Type': 'application/json',
@@ -56,52 +78,18 @@ export async function apiRequest(endpoint, options = {}, isRetry = false) {
       return null;
     }
 
-    // Xử lý Token hết hạn (401) -> Tự động gọi Refresh Token nếu có
-    if (response.status === 401 && !isRetry && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/refresh-token')) {
-      const refreshToken = localStorage.getItem('refresh_token');
-      if (refreshToken) {
-        if (!isRefreshing) {
-          isRefreshing = true;
-          try {
-            const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ refreshToken }),
-            });
-
-            if (refreshRes.ok) {
-              const refreshData = await refreshRes.json();
-              const newToken = refreshData?.accessToken || refreshData?.token;
-              if (newToken) {
-                localStorage.setItem('auth_token', newToken);
-                localStorage.setItem('accessToken', newToken);
-                if (refreshData?.refreshToken) {
-                  localStorage.setItem('refresh_token', refreshData.refreshToken);
-                }
-                processQueue(null, newToken);
-                isRefreshing = false;
-                return apiRequest(endpoint, options, true);
-              }
-            }
-            throw new Error('Refresh token expired');
-          } catch (refreshErr) {
-            processQueue(refreshErr, null);
-            isRefreshing = false;
-            localStorage.removeItem('auth_token');
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('refresh_token');
-            localStorage.removeItem('ai_ecommerce_user');
-            window.dispatchEvent(new Event('auth:unauthorized'));
-          }
-        } else {
-          return new Promise((resolve, reject) => {
-            failedQueue.push({
-              resolve: () => resolve(apiRequest(endpoint, options, true)),
-              reject: (err) => reject(err),
-            });
-          });
+    if (response.status === 401 && !isRetry && token && refreshToken &&
+        !/^\/?auth\/(login|register|logout|refresh-token|forgot-password|reset-password)(?:[/?]|$)/.test(endpoint)) {
+      checkSession(refreshToken);
+      // Reuse one refresh for concurrent requests, including late 401 responses.
+      if (accessToken() === token) {
+        if (!refreshing.has(refreshToken)) {
+          refreshing.set(refreshToken, refreshSession(refreshToken).finally(() => refreshing.delete(refreshToken)));
         }
+        const renewed = await refreshing.get(refreshToken);
+        if (accessToken() !== renewed) throw new Error('Phiên đăng nhập đã thay đổi.');
       }
+      if (accessToken()) return apiRequest(endpoint, options, true);
     }
 
     const data = await response.json().catch(() => null);

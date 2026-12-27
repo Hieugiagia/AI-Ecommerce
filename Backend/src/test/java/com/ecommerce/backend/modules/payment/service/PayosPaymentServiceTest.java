@@ -21,6 +21,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+import org.springframework.http.MediaType;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -49,7 +54,8 @@ class PayosPaymentServiceTest {
     void setUp() {
         lenient().when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         service = new PayosPaymentService(
-                orders, payments, products, users, voucherService, notificationService, transactionManager
+                orders, payments, products, users, voucherService, notificationService,
+                new PaymentTransactions(transactionManager, mock(jakarta.persistence.EntityManager.class))
         );
         ReflectionTestUtils.setField(service, "enabled", true);
         ReflectionTestUtils.setField(service, "clientId", "client-id-test");
@@ -112,7 +118,8 @@ class PayosPaymentServiceTest {
                 .payosOrderCode(payosOrderCode)
                 .build();
 
-        when(payments.findByPayosOrderCodeForUpdate(payosOrderCode)).thenReturn(Optional.of(payment));
+        when(payments.findOrderCodeByPayosCode(payosOrderCode)).thenReturn(Optional.of("ORD-PAYOS-1"));
+        when(payments.findByOrderIdForUpdate(order.getId())).thenReturn(Optional.of(payment));
         when(orders.findByOrderCodeForUpdate("ORD-PAYOS-1")).thenReturn(Optional.of(order));
 
         Map<String, Object> data = new LinkedHashMap<>();
@@ -176,6 +183,70 @@ class PayosPaymentServiceTest {
         assertEquals(2, product.getStock());
         assertEquals(ProductStatus.PUBLISHED, product.getStatus());
         verify(voucherService, times(1)).releaseForCancelledOrder("GIAM50K");
+    }
+
+    private Payment mockQuery(String fields) {
+        Order order = sampleOrder("ORD-RECON", 50000, 0, 2);
+        order.setVoucherCode("TEST");
+        Payment payment = Payment.builder().order(order).paymentMethod(PaymentMethod.PAYOS)
+                .amount(order.getTotalAmount()).payosStartedAt(java.time.LocalDateTime.now())
+                .payosOrderCode(17975000000003L).build();
+        when(orders.findByOrderCodeForUpdate("ORD-RECON")).thenReturn(Optional.of(order));
+        when(payments.findByOrderIdForUpdate(1L)).thenReturn(Optional.of(payment));
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        ReflectionTestUtils.setField(service, "client", builder.build());
+        String json = """
+                {"code":"00","data":{"orderCode":17975000000003,"amount":50000,%s}}
+                """.formatted(fields);
+        server.expect(requestTo("https://api-merchant.payos.vn/v2/payment-requests/17975000000003"))
+                .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
+        return payment;
+    }
+
+    @Test
+    void expiredWithConfirmedZeroRestocksAndReleasesOnlyOnce() {
+        var payment = mockQuery("\"status\":\"EXPIRED\",\"amountPaid\":0");
+        var order = payment.getOrder();
+        var product = order.getItems().get(0).getProduct();
+        when(products.findByIdForCheckout(10L)).thenReturn(Optional.of(product));
+        assertEquals(PaymentStatus.CANCELLED, service.reconcile("ORD-RECON"));
+        assertEquals(PaymentStatus.CANCELLED, service.reconcile("ORD-RECON"));
+        assertEquals(2, product.getStock());
+        verify(voucherService).releaseForCancelledOrder("TEST");
+        verify(notificationService).orderStatusChanged(order);
+    }
+
+    @Test
+    void webhookSettledDuringQueryCannotBeReversedByExpiredResponse() {
+        var p = mockQuery("\"status\":\"EXPIRED\",\"amountPaid\":0");
+        var settled = Payment.builder().order(p.getOrder()).paymentMethod(PaymentMethod.PAYOS)
+                .amount(p.getAmount()).payosOrderCode(p.getPayosOrderCode()).status(PaymentStatus.SUCCESS).build();
+        when(payments.findByOrderIdForUpdate(1L)).thenReturn(Optional.of(p)).thenReturn(Optional.of(settled));
+        assertEquals(PaymentStatus.SUCCESS, service.reconcile("ORD-RECON"));
+        verifyNoInteractions(voucherService, products, notificationService);
+    }
+
+    @Test
+    void confirmedPaidIsIdempotent() {
+        var p = mockQuery("\"status\":\"PAID\",\"amountPaid\":50000");
+        assertEquals(PaymentStatus.SUCCESS, service.reconcile("ORD-RECON"));
+        assertEquals(PaymentStatus.SUCCESS, service.reconcile("ORD-RECON"));
+        verify(notificationService).orderPaid(p.getOrder(), "VietQR (PayOS)");
+        verifyNoInteractions(voucherService, products);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "\"status\":\"EXPIRED\"", "\"status\":\"CANCELLED\",\"amountPaid\":1",
+            "\"status\":\"EXPIRED\",\"amountPaid\":0,\"transactions\":[{\"amount\":2000}]",
+            "\"status\":\"EXPIRED\",\"amountPaid\":0.1", "\"status\":\"PAID\",\"amountPaid\":50001"
+    })
+    void missingOrInconsistentAmountRequiresReview(String fields) {
+        var payment = mockQuery(fields);
+        assertThrows(ResponseStatusException.class, () -> service.reconcile("ORD-RECON"));
+        assertEquals(PaymentStatus.PENDING, payment.getStatus());
+        verifyNoInteractions(voucherService, products, notificationService);
     }
 
     private Order sampleOrder(String code, long amount, int stock, int qty) {
